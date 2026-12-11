@@ -674,6 +674,7 @@ subprojects {
         }
 
         tasks.withType<Test> {
+            systemProperty("javafx.animation.fullspeed", "true")
             systemProperty("user.language", "en")
             systemProperty("user.country", "US")
 
