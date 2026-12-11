@@ -15,6 +15,7 @@ import com.dua3.utility.text.Font;
 import com.dua3.utility.text.FontUtil;
 import com.dua3.utility.text.FragmentedText;
 import com.dua3.utility.text.RichText;
+import com.dua3.utility.text.RichTextBuilder;
 import com.dua3.utility.text.RichTextBuilderExtBase;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
@@ -927,7 +928,8 @@ public class TextPane extends Control implements RichTextPane {
     }
 
     private static RichText inheritParagraphIndentationForRendering(RichText source) {
-        RichText rendered = source;
+        RichTextBuilderFx rendered = new RichTextBuilderFx(source.length());
+
         int start = 0;
         while (start < source.length()) {
             int end = start;
@@ -937,12 +939,15 @@ public class TextPane extends Control implements RichTextPane {
             if (start < end) {
                 Number indent = findLineDirectIndent(source, start, end);
                 if (indent != null) {
-                    rendered = rendered.apply(Map.of(Style.TEXT_INDENT_LEFT, indent), start, end);
+                    rendered.push(Style.TEXT_INDENT_LEFT, indent).append(source, start, end).pop(Style.TEXT_INDENT_LEFT);
+                } else {
+                    rendered.append(source, start, end);
                 }
             }
+            rendered.append('\n');
             start = end + 1;
         }
-        return rendered;
+        return rendered.toRichText();
     }
 
     private static @Nullable Number findLineDirectIndent(RichText text, int start, int end) {
