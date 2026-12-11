@@ -15,6 +15,7 @@
 package com.dua3.utility.fx.controls.abstract_builders;
 
 import com.dua3.utility.fx.controls.ButtonDef;
+import com.dua3.utility.fx.controls.Dialogs;
 import com.dua3.utility.fx.controls.InputDialogPane;
 import com.dua3.utility.lang.LangUtil;
 import com.dua3.utility.text.MessageFormatter;
@@ -162,6 +163,8 @@ public abstract class DialogBuilder<D extends Dialog<R>, B extends DialogBuilder
                 }
             });
         }
+
+        Dialogs.keepOnScreen(dlg, parentWindow);
 
         return dlg;
     }

@@ -466,7 +466,7 @@ public class AboutDialogBuilder {
         LangUtil.applyIfNonNull(expandableContent, dialogPane::setExpandableContent);
         LangUtil.applyIfNonNull(modality, dlg::initModality);
 
-        return dlg;
+        return Dialogs.keepOnScreen(dlg, parentStage);
     }
 
     /**

@@ -17,11 +17,16 @@ package com.dua3.utility.fx.controls;
 import com.dua3.utility.io.FileType;
 import com.dua3.utility.io.OpenMode;
 import com.dua3.utility.text.MessageFormatter;
+import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogEvent;
 import javafx.stage.FileChooser;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 import javafx.scene.control.Alert.AlertType;
-import javafx.stage.Window;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +34,7 @@ import java.io.Serial;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -39,8 +45,57 @@ import java.util.stream.Collectors;
  */
 public final class Dialogs {
 
+    private static final double TITLE_BAR_SAFE_MARGIN = 40;
+
     // utility - no instances
     private Dialogs() {}
+
+    /**
+     * Keeps a dialog within the visible bounds of the screen containing its owner.
+     * The dialog is positioned after it is shown and again on the next JavaFX pulse,
+     * when native window placement has completed.
+     *
+     * @param <D> the dialog type
+     * @param dialog the dialog to keep on screen
+     * @param parentWindow the dialog's owner, or {@code null} if there is no owner
+     * @return the same dialog instance
+     */
+    public static <D extends Dialog<?>> D keepOnScreen(D dialog, @Nullable Window parentWindow) {
+        dialog.addEventHandler(DialogEvent.DIALOG_SHOWN, event -> {
+            Window window = dialog.getDialogPane().getScene().getWindow();
+            Window reference = parentWindow != null && parentWindow.isShowing() ? parentWindow : window;
+            double centerX = reference.getX() + reference.getWidth() / 2;
+            double centerY = reference.getY() + reference.getHeight() / 2;
+            List<Screen> screens = Screen.getScreensForRectangle(centerX, centerY, 1, 1);
+            if (screens.isEmpty()) {
+                screens = Screen.getScreensForRectangle(reference.getX(), reference.getY(), reference.getWidth(), reference.getHeight());
+            }
+            Rectangle2D bounds = (screens.isEmpty() ? Screen.getPrimary() : screens.getFirst()).getVisualBounds();
+            fitOnScreen(window, bounds);
+            Platform.runLater(() -> {
+                if (window.isShowing()) {
+                    fitOnScreen(window, bounds);
+                }
+            });
+        });
+        return dialog;
+    }
+
+    static void fitOnScreen(Window window, Rectangle2D bounds) {
+        VerticalBounds fitted = fitVertically(bounds, window.getY(), window.getHeight());
+        if (fitted.height() < window.getHeight()) {
+            window.setHeight(fitted.height());
+        }
+        window.setY(fitted.y());
+    }
+
+    record VerticalBounds(double y, double height) {}
+
+    static VerticalBounds fitVertically(Rectangle2D screen, double y, double height) {
+        double minY = screen.getMinY() + Math.min(TITLE_BAR_SAFE_MARGIN, screen.getHeight());
+        double fittedHeight = Math.min(height, screen.getMaxY() - minY);
+        return new VerticalBounds(Math.max(minY, Math.min(y, screen.getMaxY() - fittedHeight)), fittedHeight);
+    }
 
     /**
      * Start the definition of a new alert dialog.
