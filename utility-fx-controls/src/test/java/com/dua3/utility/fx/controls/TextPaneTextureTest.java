@@ -10,11 +10,15 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Screen;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextPaneTextureTest extends FxTestBase {
@@ -29,6 +33,57 @@ class TextPaneTextureTest extends FxTestBase {
     @Test
     void editorTilesOversizedContent() throws Exception {
         runOnFxThreadAndWait(() -> checkScrolling(new TextEditorPane(LARGE_TEXT)));
+    }
+
+    @Test
+    void scrollingDoesNotRebuildDocumentLayout() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            String text = "A long line of text to wrap and scroll. ".repeat(30) + "\n" + "line\n".repeat(500);
+            for (boolean editor : new boolean[]{false, true}) {
+                for (boolean wrap : new boolean[]{false, true}) {
+                    TextPane pane = editor ? new TextEditorPane(text) : new TextPane(text);
+                    pane.setWrapText(wrap);
+                    StackPane root = new StackPane(pane);
+                    new Scene(root, 400, 300);
+                    root.applyCss();
+                    for (int i = 0; i < 3; i++) {
+                        root.layout();
+                    }
+
+                    ScrollPane scroll = pane.getScrollPane();
+                    TiledCanvas canvas = descendants(scroll.getContent())
+                            .filter(TiledCanvas.class::isInstance)
+                            .map(TiledCanvas.class::cast)
+                            .findFirst().orElseThrow();
+                    Object painter = painter(canvas);
+                    double viewportWidth = scroll.getViewportBounds().getWidth();
+                    double viewportX = scroll.getViewportBounds().getMinX();
+                    double viewportY = scroll.getViewportBounds().getMinY();
+
+                    scroll.setHvalue(scroll.getHmax());
+                    scroll.setVvalue(scroll.getVmax());
+                    root.layout();
+                    pane.requestLayout();
+                    pane.layout();
+
+                    assertTrue(scroll.getViewportBounds().getMinY() < viewportY, "the viewport must actually scroll");
+                    if (!wrap) {
+                        assertTrue(scroll.getViewportBounds().getMinX() < viewportX, "the viewport must scroll horizontally");
+                    }
+                    assertEquals(viewportWidth, scroll.getViewportBounds().getWidth(), 0.01);
+                    assertSame(painter, painter(canvas), "scrolling must not rebuild the document layout");
+
+                    if (wrap) {
+                        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+                        root.layout();
+                        pane.requestLayout();
+                        pane.layout();
+                        assertTrue(scroll.getViewportBounds().getWidth() > viewportWidth, "hiding the scrollbar must change the viewport width");
+                        assertNotSame(painter, painter(canvas), "changing the wrapping width must rebuild the layout");
+                    }
+                }
+            }
+        });
     }
 
     @Test
@@ -108,5 +163,22 @@ class TextPaneTextureTest extends FxTestBase {
             return parent.getChildrenUnmodifiable().stream().flatMap(TextPaneTextureTest::canvases);
         }
         return Stream.empty();
+    }
+
+    private static Stream<Node> descendants(Node node) {
+        if (node instanceof Parent parent) {
+            return Stream.concat(Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(TextPaneTextureTest::descendants));
+        }
+        return Stream.of(node);
+    }
+
+    private static Object painter(TiledCanvas canvas) {
+        try {
+            Field field = TiledCanvas.class.getDeclaredField("painter");
+            field.setAccessible(true);
+            return field.get(canvas);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

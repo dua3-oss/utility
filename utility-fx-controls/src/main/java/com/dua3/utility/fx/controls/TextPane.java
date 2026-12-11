@@ -1822,7 +1822,9 @@ public class TextPane extends Control implements RichTextPane {
             control.selection.addListener((obs, oldVal, newVal) -> invalidate());
             control.focusedProperty().addListener((obs, oldVal, newVal) -> updateCaretAnimationState());
             scrollPane.viewportBoundsProperty().addListener((obs, oldVal, newVal) -> {
-                invalidate();
+                if (control.isWrapText() && oldVal.getWidth() != newVal.getWidth()) {
+                    invalidate();
+                }
                 paintVisibleTiles();
             });
             registerChangeListener(contentPane.localToSceneTransformProperty(), obs -> paintVisibleTiles());
@@ -2379,6 +2381,7 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private void invalidate() {
+            LOG.debug("invalidate() - setting dirty = true!");
             dirty = true;
             getSkinnable().requestLayout();
         }
@@ -2474,12 +2477,16 @@ public class TextPane extends Control implements RichTextPane {
             double contentWidth = Math.max(1.0, Math.ceil(layout.width()));
             double contentHeight = Math.max(1.0, Math.ceil(layout.height()));
 
-            if (Math.abs(contentPane.getWidth() - contentWidth) > 0.5
-                    || Math.abs(contentPane.getHeight() - contentHeight) > 0.5) {
+            boolean widthMismatch = Math.abs(contentPane.getWidth() - contentWidth) > 0.5;
+            boolean heightMisMatch = Math.abs(contentPane.getHeight() - contentHeight) > 0.5;
+            if (widthMismatch || heightMisMatch) {
                 contentPane.setMinSize(contentWidth, contentHeight);
                 contentPane.setPrefSize(contentWidth, contentHeight);
                 contentPane.resize(contentWidth, contentHeight);
                 dirty = true;
+                LOG.debug("prepareContentForPreferredHeight() - widthMismatch = {}, heightMismatch = {} -> setting dirty = true!",
+                        widthMismatch, heightMisMatch
+                );
             }
         }
 
@@ -2499,6 +2506,23 @@ public class TextPane extends Control implements RichTextPane {
             if (editor != null && textChanged && editor.getCaretPosition() == editor.getLength()) {
                 caretVisibilityRequested = true;
             }
+
+            LOG.debug("""
+                            refreshIfNeeded() - 
+                                  dirty:                   {}
+                                  widthChanged:            {}
+                                  displayScaleChanged:     {}
+                                  lastText = text:         {}
+                                  lastFont = font:         {}
+                                  lastWrapText = wrapText: {}
+                            """,
+                    dirty,
+                    widthChanged,
+                    displayScaleChanged,
+                    Objects.equals(lastText, text),
+                    Objects.equals(lastFont, font),
+                    lastWrapText == wrapText
+            );
             if (!dirty
                     && !widthChanged
                     && !displayScaleChanged
