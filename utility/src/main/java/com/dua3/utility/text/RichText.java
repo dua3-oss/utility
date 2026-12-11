@@ -715,6 +715,7 @@ public final class RichText
         if (start == 0 && end == length) {
             return this;
         }
+        Objects.checkFromToIndex(start, end, length);
         if (end == start) {
             return emptyText();
         }

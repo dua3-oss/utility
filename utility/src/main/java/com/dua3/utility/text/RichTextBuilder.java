@@ -91,7 +91,32 @@ public class RichTextBuilder implements Appendable, ToRichText, CharSequence, Ri
     public RichTextBuilder append(@Nullable CharSequence csq, int start, int end) {
         switch (csq) {
             case RichText rt -> rt.appendTo(this, start, end);
-            case ToRichText trt -> trt.toRichText().subSequence(start, end).appendTo(this);
+            case ToRichText trt -> trt.toRichText().appendTo(this, start, end);
+            case Run run -> appendRun(run.subSequence(start, end));
+            case null, default -> buffer.append(csq, start, end);
+        }
+        return self();
+    }
+
+    /**
+     * Appends a subset of rich text content to the specified {@code RichTextBuilder}.
+     * The content to be appended is determined by the specified start and end indices.
+     * <p>
+     * When using this method, all styles of the appended text are preserved whereas when
+     * using {@link #append(CharSequence, int, int)}, only style changes in the appended
+     * range will be applied.
+     *
+     * @param csq the {@code RichTextBuilder} to which the content will be appended
+     * @param start the start index (inclusive) of the content to be appended
+     * @param end the end index (exclusive) of the content to be appended
+     * @throws IndexOutOfBoundsException if the specified start or end indices are out of bounds
+     *                                   or if start is greater than end
+     * @throws NullPointerException if {@code builder} is {@code null}
+     * @return self() RichTextBuilder instance after appending
+     */
+    public RichTextBuilder appendPreservingStyle(@Nullable CharSequence csq, int start, int end) {
+        switch (csq) {
+            case ToRichText trt -> append(trt.toRichText().subSequence(start, end));
             case Run run -> appendRun(run.subSequence(start, end));
             case null, default -> buffer.append(csq, start, end);
         }

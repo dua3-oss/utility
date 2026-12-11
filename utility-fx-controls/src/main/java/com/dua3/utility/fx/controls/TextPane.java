@@ -15,7 +15,6 @@ import com.dua3.utility.text.Font;
 import com.dua3.utility.text.FontUtil;
 import com.dua3.utility.text.FragmentedText;
 import com.dua3.utility.text.RichText;
-import com.dua3.utility.text.RichTextBuilder;
 import com.dua3.utility.text.RichTextBuilderExtBase;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
@@ -939,12 +938,14 @@ public class TextPane extends Control implements RichTextPane {
             if (start < end) {
                 Number indent = findLineDirectIndent(source, start, end);
                 if (indent != null) {
-                    rendered.push(Style.TEXT_INDENT_LEFT, indent).append(source, start, end).pop(Style.TEXT_INDENT_LEFT);
+                    rendered.push(Style.TEXT_INDENT_LEFT, indent).appendPreservingStyle(source, start, end).pop(Style.TEXT_INDENT_LEFT);
                 } else {
-                    rendered.append(source, start, end);
+                    rendered.appendPreservingStyle(source, start, end);
                 }
             }
-            rendered.append('\n');
+            if (end < source.length()) {
+                rendered.appendPreservingStyle(source, end, end + 1);
+            }
             start = end + 1;
         }
         return rendered.toRichText();

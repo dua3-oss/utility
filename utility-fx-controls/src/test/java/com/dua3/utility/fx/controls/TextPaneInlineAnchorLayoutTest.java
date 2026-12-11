@@ -96,6 +96,26 @@ class TextPaneInlineAnchorLayoutTest extends FxTestBase {
     }
 
     @Test
+    void testRenderPreparationPreservesNewlinesAndTheirAttributes() throws Exception {
+        RichTextBuilder builder = new RichTextBuilder();
+        builder.append("prefix\n");
+        createTableText().appendTo(builder);
+        builder.push("newline-attribute", "preserved").append('\n').pop("newline-attribute");
+        builder.append("suffix");
+        RichText source = builder.toRichText().subSequence(2);
+
+        Method method = TextPane.class.getDeclaredMethod("inheritParagraphIndentationForRendering", RichText.class);
+        method.setAccessible(true);
+        for (RichText input : List.of(source, source.subSequence(0, source.length() - "suffix".length()), RichText.emptyText())) {
+            RichText rendered = (RichText) method.invoke(null, input);
+            assertEquals(input.toString(), rendered.toString());
+            for (int i = 0; i < input.length(); i++) {
+                assertEquals(input.attributesAt(i), rendered.attributesAt(i), "attributes at index " + i);
+            }
+        }
+    }
+
+    @Test
     void testTableHitTestingRetainsOriginalCellOffsets() throws Exception {
         runOnFxThreadAndWait(() -> {
             RichText text = createTableText();
