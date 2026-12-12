@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -582,9 +583,20 @@ public final class FontDef {
     public void setFamilies(@Nullable SequencedCollection<String> families) {
         this.fontspec = null;
         this.cssStyle = null;
-        this.families = families == null || families.isEmpty()
+        this.families = families == null
                 ? null
-                : families.stream().distinct().toList();
+                : switch (families.size()) {
+            case 0 -> null;
+            case 1 -> List.of(families.getFirst());
+            case 2 -> {
+                if (families.getFirst().equals(families.getLast())) {
+                    yield List.of(families.getFirst());
+                } else {
+                    yield List.of(families.getFirst(), families.getLast());
+                }
+            }
+            default -> List.copyOf(new LinkedHashSet<>(families));
+        };
     }
 
     /**
