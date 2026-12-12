@@ -192,4 +192,11 @@ public interface FontUtil {
      * @return a new Font object derived from the original font with modifications specified by the font definition
      */
     Font deriveFont(Font font, FontDef fontDef);
+
+    /**
+     * Get a function that measures the size of text rendered with the given font.
+     * @param font the font to measure text with
+     * @return a function that takes a string and returns the size of the text when rendered with the given font
+     */
+    TextMeasurer getTextMeasurer(Font font);
 }

@@ -8,7 +8,9 @@ import com.dua3.utility.ui.VAnchor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
@@ -190,6 +192,7 @@ public record FragmentedText(
         float textWidth = 0.0f;
         float textHeight = 0.0f;
         float baseLine = 0.0f;
+        Map<FontDef, TextMeasurer> measurerCache = new HashMap<>();
         RichText[] split = text.split(TextUtil.PATTERN_LINE_END);
         for (int i = 0; i < split.length; i++) {
             RichText line = split[i];
@@ -208,17 +211,22 @@ public record FragmentedText(
             for (int j = 0; j < parts.size(); j++) {
                 var run = parts.get(j);
 
-                Font f = fontTransform.apply(fontUtil.deriveFont(font, run.getFontDef()));
-                Rectangle2f tr = fontUtil.getTextDimension(run, f);
+                TextMeasurer measurer = measurerCache.computeIfAbsent(run.getFontDef(), fd ->
+                        fontUtil.getTextMeasurer(fontTransform.apply(fontUtil.deriveFont(font, fd))));
+                Font f = measurer.getFont();
+                Rectangle2f tr = measurer.measureText(run.toString());
+
                 if (wrapAllowed && xAct + tr.width() > wrapWidth) {
                     if (!fragments.isEmpty() && TextUtil.isBlank(fragments.getLast().text())) {
                         // remove trailing whitespace
                         Fragment removed = fragments.removeLast();
                         whitespace -= removed.w();
                         assert whitespace >= 0.0f : "whitespace must be non-negative after removing trailing whitespace";
-                    } else if (TextUtil.isBlank(run)) {
-                        // skip leading whitespace after wrapped line
-                        continue;
+                    } else {
+                        if (TextUtil.isBlank(run)) {
+                            // skip leading whitespace after wrapped line
+                            continue;
+                        }
                     }
                     boolean isLastLine = j == parts.size() - 1;
                     lineWidth = applyHAlign(fragments, hAlign, width, lineWidth, whitespace, isLastLine);

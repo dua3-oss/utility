@@ -23,6 +23,7 @@ import com.dua3.utility.text.FontData;
 import com.dua3.utility.text.FontDef;
 import com.dua3.utility.text.FontType;
 import com.dua3.utility.text.FontUtil;
+import com.dua3.utility.text.TextMeasurer;
 import javafx.geometry.Bounds;
 import javafx.geometry.VPos;
 import javafx.scene.shape.Path;
@@ -183,8 +184,7 @@ public final class FxFontUtil implements FontUtil {
 
     @Override
     public Rectangle2f getTextDimension(CharSequence s, com.dua3.utility.text.Font f) {
-        var bounds = FxUtil.getTextBounds(s, f);
-        return Rectangle2f.of((float) bounds.getMinX(), (float) bounds.getMinY(), (float) bounds.getWidth(), (float) bounds.getHeight());
+        return getTextMeasurer(f).measureText(s.toString());
     }
 
     /**
@@ -344,6 +344,20 @@ public final class FxFontUtil implements FontUtil {
         } else {
             return com.dua3.utility.text.Font.getFont(fontData, color, backgroundColor);
         }
+    }
+
+    @Override
+    public TextMeasurer getTextMeasurer(com.dua3.utility.text.Font font) {
+        return new FxTextMeasurer(font, convert(font));
+    }
+
+    /**
+     * Get a {@link TextMeasurer} for a {@link javafx.scene.text.Font}
+     * @param fxFont the font to get the measurer for
+     * @return a {@link TextMeasurer} instance
+     */
+    public TextMeasurer getTextMeasurer(Font fxFont) {
+        return new FxTextMeasurer(convert(fxFont), fxFont);
     }
 
     private Font getFxFont(List<String> families, float size, boolean bold, boolean italic) {

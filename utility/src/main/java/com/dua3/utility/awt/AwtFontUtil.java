@@ -8,6 +8,7 @@ import com.dua3.utility.text.FontData;
 import com.dua3.utility.text.FontDef;
 import com.dua3.utility.text.FontType;
 import com.dua3.utility.text.FontUtil;
+import com.dua3.utility.text.TextMeasurer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -154,6 +155,20 @@ public final class AwtFontUtil implements FontUtil {
     public Rectangle2f getTextDimension(CharSequence text, java.awt.Font awtFont) {
         Rectangle2D r = stringBounds(text, awtFont);
         return new Rectangle2f((float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight());
+    }
+
+    @Override
+    public TextMeasurer getTextMeasurer(com.dua3.utility.text.Font font) {
+        return new AwtTextMeasurer(font, convert(font));
+    }
+
+    /**
+     * Get {@link TextMeasurer} instance for the supplied {@link java.awt.Font}.
+     * @param awtFont the font to get a measurer for
+     * @return a {@code TextMeasurer} for the givn AWT font
+     */
+    public TextMeasurer getTextMeasurer(java.awt.Font awtFont) {
+        return new AwtTextMeasurer(convert(awtFont), awtFont);
     }
 
     /**
