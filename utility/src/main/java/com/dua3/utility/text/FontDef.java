@@ -44,6 +44,8 @@ public final class FontDef {
     private static final String LINE_THROUGH = "line-through";
     private static final String BACKGROUND_COLOR = "background-color: ";
 
+    private int hash = 0;
+
     private @Nullable Color color;
     private @Nullable Color backgroundColor;
     private @Nullable Float size;
@@ -512,6 +514,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.bold = bold;
+        this.hash = 0;
     }
 
     /**
@@ -530,9 +533,10 @@ public final class FontDef {
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
     public void setColor(@Nullable Color color) {
+        this.color = color;
         this.fontspec = null;
         this.cssStyle = null;
-        this.color = color;
+        this.hash = 0;
     }
 
     /**
@@ -554,6 +558,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.backgroundColor = backgroundColor;
+        this.hash = 0;
     }
 
     /**
@@ -597,6 +602,7 @@ public final class FontDef {
             }
             default -> List.copyOf(new LinkedHashSet<>(families));
         };
+        this.hash = 0;
     }
 
     /**
@@ -628,6 +634,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.italic = italic;
+        this.hash = 0;
     }
 
     /**
@@ -649,6 +656,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.size = size;
+        this.hash = 0;
     }
 
     /**
@@ -673,6 +681,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.strikeThrough = strikeThrough;
+        this.hash = 0;
     }
 
     /**
@@ -694,6 +703,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.underline = underline;
+        this.hash = 0;
     }
 
     /**
@@ -715,6 +725,7 @@ public final class FontDef {
         this.fontspec = null;
         this.cssStyle = null;
         this.type = type;
+        this.hash = 0;
     }
 
     @Override
@@ -722,20 +733,27 @@ public final class FontDef {
         //noinspection EqualsCalledOnEnumConstant
         return obj == this
                 || (obj instanceof FontDef other)
+                // these can safely be compared using ==
+                && type == other.type
+                && bold == other.bold
+                && italic == other.italic
+                && underline == other.underline
+                && strikeThrough == other.strikeThrough
+                // these cannot
                 && Objects.equals(size, other.size)
-                && Objects.equals(type, other.type)
                 && Objects.equals(families, other.families)
                 && Objects.equals(color, other.color)
-                && Objects.equals(backgroundColor, other.backgroundColor)
-                && Objects.equals(bold, other.bold)
-                && Objects.equals(italic, other.italic)
-                && Objects.equals(underline, other.underline)
-                && Objects.equals(strikeThrough, other.strikeThrough);
+                && Objects.equals(backgroundColor, other.backgroundColor);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(color, backgroundColor, size, type, families, bold, italic, underline, strikeThrough);
+        int h = hash;
+        if (h == 0) {
+            h = Objects.hash(color, backgroundColor, size, type, families, bold, italic, underline, strikeThrough);
+            hash = h;
+        }
+        return h;
     }
 
     @Override
