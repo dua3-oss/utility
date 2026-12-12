@@ -13,8 +13,11 @@ import com.dua3.utility.ui.RichTextPaneLayoutHelper;
 import com.dua3.utility.ui.RichTextTableHelper;
 import com.dua3.utility.ui.VAnchor;
 import com.dua3.utility.ui.VisualLine;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -26,7 +29,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,6 +46,41 @@ class TextPaneInlineAnchorLayoutTest extends FxTestBase {
     @Test
     void testTextEditorPaneInlineAnchorsUseLineMetricsOnMixedFontLines() throws Exception {
         runOnFxThreadAndWait(() -> assertInlineAnchorsUseLineMetrics(new TextEditorPane(createMixedFontInlineAnchorText())));
+    }
+
+    @Test
+    void testInlineButtonDoesNotOverlapAdjacentTextLines() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            RichTextBuilderFx builder = new RichTextBuilderFx();
+            builder.append("previous text line\ntext before ");
+            builder.appendButton("Inline button", () -> {});
+            builder.append(" text after\nnext text line");
+            assertInlineButtonFitsAdjacentLines(builder.toRichText(), false, 640, false);
+        });
+    }
+
+    @Test
+    void testTallInlineButtonOnMixedFontLineDoesNotOverlapAdjacentLines() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            Style large = Style.create("large-button-line", Map.entry(Style.FONT_SIZE, 30f));
+            RichTextBuilderFx builder = new RichTextBuilderFx();
+            builder.push(large).append("large previous line").pop(large).append("\nsmall ");
+            builder.push(large).append("large ").pop(large);
+            appendTallButton(builder);
+            builder.append(" small tail\nnext text line");
+            assertInlineButtonFitsAdjacentLines(builder.toRichText(), false, 640, false);
+        });
+    }
+
+    @Test
+    void testTallInlineButtonOnWrappedLineDoesNotOverlapAdjacentLines() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            RichTextBuilderFx builder = new RichTextBuilderFx();
+            builder.append("previous line\nwords before the button that force wrapping ");
+            appendTallButton(builder);
+            builder.append(" words after the button that also wrap\nnext line");
+            assertInlineButtonFitsAdjacentLines(builder.toRichText(), true, 180, true);
+        });
     }
 
     @Test
@@ -189,6 +229,66 @@ class TextPaneInlineAnchorLayoutTest extends FxTestBase {
 
             assertEquals(naturalLayout.bounds().width(), node.prefWidth(-1), 0.01);
         });
+    }
+
+    private static void appendTallButton(RichTextBuilderFx builder) {
+        builder.appendInlineNode(() -> {
+            Button button = new Button("Inline button");
+            button.setStyle("-fx-padding: 14px 8px;");
+            return button;
+        });
+    }
+
+    private static void assertInlineButtonFitsAdjacentLines(RichText text, boolean wrap, double width, boolean expectWrapped) {
+        TextPane control = new TextPane(text);
+        control.setWrapText(wrap);
+        control.setPrefWidth(width);
+        control.setMinWidth(width);
+        control.setMaxWidth(width);
+        addToScene(control);
+        control.applyCss();
+        control.layout();
+
+        Button button = control.lookupAll(".button").stream()
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(node -> "Inline button".equals(node.getText()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("inline button not rendered"));
+        ScrollPane scrollPane = assertInstanceOf(ScrollPane.class, control.lookup(".scroll-pane"));
+        double layoutWidth = wrap ? scrollPane.getViewportBounds().getWidth() : 1.0;
+        RichTextPaneLayoutHelper.Layout<?> layout = control.createLayout(layoutWidth);
+        assertEquals(1, layout.placements().size(), "expected one inline button");
+
+        List<List<FragmentedText.Fragment>> lines = layout.renderLines();
+        int buttonLine = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).stream().anyMatch(TextPaneInlineAnchorLayoutTest::isInvisibleInlinePlaceholder)) {
+                buttonLine = i;
+                break;
+            }
+        }
+        assertTrue(buttonLine > 0 && buttonLine < lines.size() - 1, "button must have lines above and below");
+        if (expectWrapped) {
+            assertTrue(buttonLine > 1, "button must be on a wrapped line");
+        }
+
+        LineMetrics previous = computeLineMetrics(List.of(lines.get(buttonLine - 1))).getFirst();
+        LineMetrics current = computeLineMetrics(List.of(lines.get(buttonLine))).getFirst();
+        LineMetrics next = computeLineMetrics(List.of(lines.get(buttonLine + 1))).getFirst();
+        Bounds buttonBounds = button.getParent().getParent().sceneToLocal(button.localToScene(button.getLayoutBounds()));
+        double buttonBaseline = buttonBounds.getMinY() + button.getBaselineOffset();
+        assertAll(
+                () -> assertTrue(buttonBounds.getHeight() > 0.0, "button must have a positive rendered height"),
+                () -> assertEquals(button.prefHeight(-1), buttonBounds.getHeight(), 0.75, "button must be sized to its preferred height"),
+                () -> assertEquals(current.baseline(), buttonBaseline, 0.75, "button and text baselines must align"),
+                () -> assertTrue(buttonBounds.getMinY() >= previous.bottom() - 0.75,
+                        "button overlaps previous text line: button top=" + buttonBounds.getMinY() + ", previous bottom=" + previous.bottom()),
+                () -> assertTrue(buttonBounds.getMaxY() <= next.top() + 0.75,
+                        "button overlaps next text line: button bottom=" + buttonBounds.getMaxY() + ", next top=" + next.top()),
+                () -> assertTrue(buttonBounds.getMinY() >= -0.75 && buttonBounds.getMaxY() <= layout.height() + 0.75,
+                        "button must fit within rendered content height")
+        );
     }
 
     private static void assertInlineAnchorsUseLineMetrics(TextPane control) {

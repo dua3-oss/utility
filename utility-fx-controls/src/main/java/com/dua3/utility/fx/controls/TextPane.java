@@ -1081,20 +1081,26 @@ public class TextPane extends Control implements RichTextPane {
     }
 
     private static double measureNodeWidth(Node node) {
-        if (node.getScene() == null) {
+        sizeInlineNode(node);
+        return Math.max(node.prefWidth(-1), node.getLayoutBounds().getWidth());
+    }
+
+    private static void sizeInlineNode(Node node) {
+        if (node.getScene() == null && node.getParent() == null) {
             Pane tempRoot = new Pane(node);
             // Attach temporarily so CSS/skin-dependent preferred sizes are available.
-            LangUtil.ignore(new Scene(tempRoot));
-            tempRoot.applyCss();
+            try {
+                LangUtil.ignore(new Scene(tempRoot));
+                tempRoot.applyCss();
+                node.applyCss();
+                node.autosize();
+            } finally {
+                tempRoot.getChildren().clear();
+            }
+        } else {
             node.applyCss();
             node.autosize();
-            double width = Math.max(node.prefWidth(-1), node.getLayoutBounds().getWidth());
-            tempRoot.getChildren().clear();
-            return width;
         }
-        node.applyCss();
-        node.autosize();
-        return Math.max(node.prefWidth(-1), node.getLayoutBounds().getWidth());
     }
 
     private static void applyInlineNodeFont(@Nullable Node node, Font font) {
@@ -1455,8 +1461,7 @@ public class TextPane extends Control implements RichTextPane {
         Map<Float, Float> overflowBelowByLineY = new java.util.HashMap<>();
         for (InlineControlPlacement placement : placements) {
             Node node = placement.node();
-            node.applyCss();
-            node.autosize();
+            sizeInlineNode(node);
             double prefH = Math.max(node.prefHeight(-1), node.getLayoutBounds().getHeight());
             double baselineOffset = node.getBaselineOffset();
             double nodeY = computeInlineNodeY(placement, prefH, baselineOffset);
