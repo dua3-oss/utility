@@ -84,6 +84,11 @@ public final class Dialogs {
     static void fitOnScreen(Window window, Rectangle2D bounds) {
         VerticalBounds fitted = fitVertically(bounds, window.getY(), window.getHeight());
         if (fitted.height() < window.getHeight()) {
+            // Older JavaFX GTK backends can reject a height-only resize (JDK-8344372).
+            double width = window.getWidth();
+            if (width > 0 && Double.isFinite(width)) {
+                window.setWidth(width);
+            }
             window.setHeight(fitted.height());
         }
         window.setY(fitted.y());

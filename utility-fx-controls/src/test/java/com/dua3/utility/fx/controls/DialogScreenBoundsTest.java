@@ -1,5 +1,6 @@
 package com.dua3.utility.fx.controls;
 
+import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
@@ -47,6 +48,7 @@ class DialogScreenBoundsTest extends FxTestBase {
 
     @Test
     void shrinksWindowAndKeepsContentScrollable() throws Exception {
+        CompletableFuture<Void> verified = new CompletableFuture<>();
         runOnFxThreadAndWait(() -> {
             Dialog<Void> dialog = new Dialog<>();
             dialog.setResizable(true);
@@ -56,25 +58,54 @@ class DialogScreenBoundsTest extends FxTestBase {
             }
             ScrollPane scroll = new ScrollPane(content);
             dialog.getDialogPane().setContent(scroll);
+            dialog.getDialogPane().setPrefSize(400, 400);
             dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
             dialog.show();
-            try {
-                Window window = dialog.getDialogPane().getScene().getWindow();
-                Rectangle2D screen = Screen.getPrimary().getVisualBounds();
-                Rectangle2D bounds = new Rectangle2D(screen.getMinX(), screen.getMinY(), screen.getWidth(), 300);
-                window.setHeight(600);
-                window.setY(bounds.getMinY() - 200);
-                Dialogs.fitOnScreen(window, bounds);
-                dialog.getDialogPane().applyCss();
-                dialog.getDialogPane().layout();
-                assertEquals(260, window.getHeight(), 1);
-                assertEquals(bounds.getMinY() + 40, window.getY(), 1);
-                assertTrue(scroll.getViewportBounds().getHeight() > 0);
-                assertTrue(content.getBoundsInLocal().getHeight() > scroll.getViewportBounds().getHeight());
-            } finally {
-                dialog.close();
-            }
+            Window window = dialog.getDialogPane().getScene().getWindow();
+            Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+            Rectangle2D bounds = new Rectangle2D(screen.getMinX(), screen.getMinY() + 100, screen.getWidth(), 300);
+            new AnimationTimer() {
+                private boolean resized;
+                private double initialWidth;
+                private long started;
+
+                @Override
+                public void handle(long now) {
+                    try {
+                        if (!resized) {
+                            started = now;
+                            initialWidth = window.getWidth();
+                            window.setHeight(600);
+                            window.setY(bounds.getMinY() - 50);
+                            Dialogs.fitOnScreen(window, bounds);
+                            resized = true;
+                            return;
+                        }
+                        double sceneHeight = dialog.getDialogPane().getScene().getHeight();
+                        if (sceneHeight <= 0 || sceneHeight > 260) {
+                            assertTrue(now - started < TimeUnit.SECONDS.toNanos(10),
+                                    "native window resize did not reach the scene");
+                            return;
+                        }
+                        dialog.getDialogPane().applyCss();
+                        dialog.getDialogPane().layout();
+                        assertEquals(initialWidth, window.getWidth(), 1);
+                        assertEquals(260, window.getHeight(), 1);
+                        assertEquals(bounds.getMinY() + 40, window.getY(), 1);
+                        assertTrue(scroll.getViewportBounds().getHeight() > 0);
+                        assertTrue(content.getBoundsInLocal().getHeight() > scroll.getViewportBounds().getHeight());
+                        stop();
+                        dialog.close();
+                        verified.complete(null);
+                    } catch (Throwable t) {
+                        stop();
+                        dialog.close();
+                        verified.completeExceptionally(t);
+                    }
+                }
+            }.start();
         });
+        verified.get(20, TimeUnit.SECONDS);
     }
 
     @Test
