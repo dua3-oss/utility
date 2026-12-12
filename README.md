@@ -235,6 +235,14 @@ could not be loaded.
 
 ## Changes
 
+## 26.1.0
+
+- feature: introduce TextMeasurer
+- fix: bad performance of JavaFX TextPane implementation
+- fix: make sure top of dialog is visible
+- FontDef cashes hash value
+- refactorings in the RichText and Run classes
+
 ## 26.0.0
 
 **Breaking Changes**
