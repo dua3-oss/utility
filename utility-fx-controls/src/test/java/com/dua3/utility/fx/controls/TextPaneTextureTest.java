@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,7 +51,7 @@ class TextPaneTextureTest extends FxTestBase {
                         root.layout();
                     }
 
-                    ScrollPane scroll = pane.getScrollPane();
+                    ScrollPane scroll = Objects.requireNonNull(pane.getScrollPane());
                     TiledCanvas canvas = descendants(scroll.getContent())
                             .filter(TiledCanvas.class::isInstance)
                             .map(TiledCanvas.class::cast)
