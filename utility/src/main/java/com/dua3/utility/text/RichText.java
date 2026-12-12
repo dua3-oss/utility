@@ -591,8 +591,8 @@ public final class RichText
     @Override
     public String toString() {
         StringBuilder result = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            result.append(charAt(i));
+        for (Run r: this) {
+            result.append(r);
         }
         return result.toString();
     }
