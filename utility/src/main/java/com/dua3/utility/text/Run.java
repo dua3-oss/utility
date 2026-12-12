@@ -18,7 +18,7 @@ import java.util.function.BiPredicate;
  */
 public final class Run implements AttributedCharSequence {
 
-    private final CharSequence text;
+    private final CharSequence base;
     private final int start;
     private final int length;
     private final TextAttributes attributes;
@@ -28,15 +28,15 @@ public final class Run implements AttributedCharSequence {
     /**
      * Construct a new Run.
      *
-     * @param text   the text that contains the Run
+     * @param base   the text that contains the Run
      * @param start  start of Run
      * @param length length of Run in characters
      * @param attributes  the {@link TextAttributes} for the Run
      */
-    Run(CharSequence text, int start, int length, TextAttributes attributes) {
-        LangUtil.check(start >= 0 && start <= text.length() && length >= 0 && start + length <= text.length());
+    Run(CharSequence base, int start, int length, TextAttributes attributes) {
+        LangUtil.check(start >= 0 && start <= base.length() && length >= 0 && start + length <= base.length());
 
-        this.text = text;
+        this.base = base;
         this.attributes = attributes;
         this.start = start;
         this.length = length;
@@ -44,7 +44,7 @@ public final class Run implements AttributedCharSequence {
 
     @Override
     public char charAt(int index) {
-        return text.charAt(start + Objects.checkIndex(index, length));
+        return base.charAt(start + Objects.checkIndex(index, length));
     }
 
     @Override
@@ -110,7 +110,7 @@ public final class Run implements AttributedCharSequence {
      * @return base sequence
      */
     CharSequence base() {
-        return text;
+        return base;
     }
 
     /**
@@ -161,18 +161,19 @@ public final class Run implements AttributedCharSequence {
         if (start < 0 || end > length || start > end) {
             throw new IndexOutOfBoundsException("Invalid subsequence range: start=" + start + ", end=" + end + ", length=" + length);
         }
-        return new Run(text, this.start + start, end - start, attributes);
+        return new Run(base, this.start + start, end - start, attributes);
     }
 
     @Override
     public String toString() {
-        // Do not delegate to the backing sequence's toString(): this run may cover only a
-        // subsequence of it. The String view must contain exactly this Run's characters.
-        StringBuilder result = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            result.append(charAt(i));
-        }
-        return result.toString();
+        return switch (base) {
+            case String s -> s.substring(start, start + length);
+            default -> {
+                StringBuilder sb = new StringBuilder(length);
+                sb.append(base, start, start + length);
+                yield sb.toString();
+            }
+        };
     }
 
     /**
