@@ -5,14 +5,19 @@ import com.dua3.utility.awt.AwtImageUtil;
 import com.dua3.utility.io.Payload;
 import com.dua3.utility.spi.SpiLoader;
 import com.dua3.utility.ui.Graphics;
+import org.jspecify.annotations.Nullable;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.RenderedImage;
+import java.awt.image.WritableRaster;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -80,6 +85,29 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
          */
         DONT_RETAIN_DATA
     }
+
+    /** The compression to use when encoding an image for saving. */
+    enum SaveOption {
+        /** Allow lossy compression. */
+        LOSSY,
+        /** Preserve the decoded pixels. */
+        LOSSLESS;
+
+        private SaveFormat fallbackFormat() {
+            return switch (this) {
+                case LOSSY -> new SaveFormat(MIME_TYPE_JPEG, "jpg");
+                case LOSSLESS -> new SaveFormat(MIME_TYPE_PNG, "png");
+            };
+        }
+    }
+
+    /**
+     * The suggested format for saving an image.
+     *
+     * @param mimeType the MIME type
+     * @param extension the filename extension without a leading dot
+     */
+    record SaveFormat(String mimeType, String extension) {}
 
     /**
      * Magic numbers for known image formats. Use {@link Magic#getMimeType(Payload)} to include
@@ -403,7 +431,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
     }
 
     /**
-     * Converts the given {@link Image} to a {@link BufferedImage}.
+     * Converts the given {@link Image} to a {@link MutableImage}.
      * If the input image is already an instance of BufferedImage, it is returned as-is.
      * Otherwise, a new BufferedImage is created and populated with the ARGB data from the input image.
      *
@@ -419,9 +447,56 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
     }
 
     /**
+     * Suggests the source format for an image with retained data, or an encoding format for its pixels.
+     * WebP is preferred when a writer supports the requested compression for the image. The fallback
+     * is PNG for lossless compression and JPEG for lossy compression.
+     *
+     * @param image the image to save
+     * @param saveOption the requested compression
+     * @return the suggested MIME type and filename extension
+     * @see #write(Image, OutputStream, SaveOption)
+     */
+    default SaveFormat suggestSaveFormat(Image image, SaveOption saveOption) {
+        if (image instanceof DataRetainingImage) {
+            return new SaveFormat(image.mimeType(), image.defaultExtension());
+        }
+
+        try (WebPEncoder encoder = WebPEncoder.find(image, saveOption)) {
+            return encoder == null ? saveOption.fallbackFormat() : new SaveFormat(MIME_TYPE_WEBP, "webp");
+        }
+    }
+
+    /**
+     * Saves an image in the format selected by {@link #suggestSaveFormat(Image, SaveOption)}.
+     * Sets the requested compression mode explicitly when encoding WebP.
+     *
+     * @param image the image to save
+     * @param out the output stream
+     * @param saveOption the requested compression
+     * @throws IOException if writing fails
+     */
+    default void write(Image image, OutputStream out, SaveOption saveOption) throws IOException {
+        if (image instanceof DataRetainingImage) {
+            write(image, out, image.mimeType());
+            return;
+        }
+
+        try (WebPEncoder encoder = WebPEncoder.find(image, saveOption)) {
+            if (encoder == null) {
+                write(image, out, saveOption.fallbackFormat().mimeType());
+            } else {
+                writeEncoded(toStraightAlpha(toImage(image)), out, encoder.writer(), encoder.param());
+            }
+        }
+    }
+
+    /**
      * Writes the given {@link Image} to the specified {@link OutputStream}
      * in the specified image format. If a {@link DataRetainingImage} has the requested MIME type,
      * its original bytes are written directly.
+     * <p>
+     * Note that JPEG images do not support alpha and will be written out with a white background. When transparency
+     * needs to be retained, either WEBP or PNG should be used.
      *
      * @param image    the image to write; must not be null
      * @param mimeType the MIME type of the image format (e.g., {@link #MIME_TYPE_PNG}, {@link #MIME_TYPE_JPEG}); must not be null
@@ -436,13 +511,54 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
 
         ImageWriter writer = getImageWriter(mimeType);
 
-        try (ImageOutputStream imageOut = ImageIO.createImageOutputStream(out)) {
-            writer.setOutput(imageOut);
-            RenderedImage renderedImage = toImage(image);
-            writer.write(renderedImage);
+        try {
+            BufferedImage decoded = toImage(image);
+            writeEncoded(prepareForEncoding(decoded, mimeType), out, writer, null);
         } finally {
             writer.dispose(); // Always clear native resources held by ImageIO
         }
+    }
+
+    private static BufferedImage prepareForEncoding(BufferedImage image, String mimeType) {
+        if (MIME_TYPE_JPEG.equalsIgnoreCase(mimeType)) {
+            return onWhiteBackground(image);
+        }
+        if (MIME_TYPE_WEBP.equalsIgnoreCase(mimeType)) {
+            return toStraightAlpha(image);
+        }
+        return image;
+    }
+
+    private static BufferedImage toStraightAlpha(BufferedImage image) {
+        if (!image.isAlphaPremultiplied()) {
+            return image;
+        }
+        // WebP writers may read the raster samples directly as straight-alpha RGBA.
+        WritableRaster pixels = image.copyData(null);
+        return new BufferedImage(image.getColorModel().coerceData(pixels, false), pixels, false, null);
+    }
+
+    private static void writeEncoded(RenderedImage image, OutputStream out, ImageWriter writer,
+                                     @Nullable ImageWriteParam param) throws IOException {
+        try (ImageOutputStream imageOut = ImageIO.createImageOutputStream(out)) {
+            writer.setOutput(imageOut);
+            if (param == null) {
+                writer.write(image);
+            } else {
+                writer.write(null, new IIOImage(image, null, null), param);
+            }
+        }
+    }
+
+    private static BufferedImage onWhiteBackground(BufferedImage image) {
+        BufferedImage rgb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = rgb.createGraphics();
+        try {
+            graphics.drawImage(image, 0, 0, java.awt.Color.WHITE, null);
+        } finally {
+            graphics.dispose();
+        }
+        return rgb;
     }
 
     /**

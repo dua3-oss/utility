@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -161,6 +162,31 @@ class ImageUtilTest {
                 assertEquals(Magic.UNKNOWN_MIME_TYPE, ImageUtil.MAGIC.getMimeType(payload));
             }
         }
+    }
+
+    @Test
+    void testSaveFallbacksForImageTooWideForWebP() throws IOException {
+        ImageUtil<?, ?> util = ImageUtil.getInstance();
+        Image image = util.createImage(16_384, 1);
+
+        assertSaveFallback(util, image, ImageUtil.SaveOption.LOSSLESS, ImageUtil.MIME_TYPE_PNG, "png", 0x00000000);
+        assertSaveFallback(util, image, ImageUtil.SaveOption.LOSSY, ImageUtil.MIME_TYPE_JPEG, "jpg", 0xFFFFFFFF);
+    }
+
+    private static void assertSaveFallback(ImageUtil<?, ?> util, Image image, ImageUtil.SaveOption option,
+                                           String mimeType, String extension, int expectedArgb) throws IOException {
+        assertEquals(new ImageUtil.SaveFormat(mimeType, extension), util.suggestSaveFormat(image, option));
+
+        var out = new ByteArrayOutputStream();
+        util.write(image, out, option);
+        byte[] encoded = out.toByteArray();
+        try (Payload payload = Payload.fromInputStream(new ByteArrayInputStream(encoded))) {
+            assertEquals(mimeType, ImageUtil.MAGIC.getMimeType(payload));
+        }
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(encoded));
+        assertNotNull(decoded);
+        assertEquals(image.width(), decoded.getWidth());
+        assertEquals(expectedArgb, decoded.getRGB(0, 0));
     }
 
     private static void assertLoadedTinyImage(Image img) {

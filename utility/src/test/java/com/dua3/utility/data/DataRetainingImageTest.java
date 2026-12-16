@@ -75,6 +75,26 @@ class DataRetainingImageTest {
     }
 
     @Test
+    void testSaveOptionsPreserveRetainedFormat() throws IOException {
+        byte[] original = {1, 2, 3, 4, 5};
+        var image = new DummyDataRetainingImage(original, ImageUtil.MIME_TYPE_JPEG) {
+            @Override
+            public String defaultExtension() {
+                return "jfif";
+            }
+        };
+        ImageUtil<?, ?> util = ImageUtil.getInstance();
+        var expected = new ImageUtil.SaveFormat(ImageUtil.MIME_TYPE_JPEG, "jfif");
+
+        for (var option : ImageUtil.SaveOption.values()) {
+            assertEquals(expected, util.suggestSaveFormat(image, option));
+            var out = new ByteArrayOutputStream();
+            util.write(image, out, option);
+            assertArrayEquals(original, out.toByteArray());
+        }
+    }
+
+    @Test
     void testImageUtilEncodesPixelsForDifferentMimeType() throws IOException {
         var image = new DummyDataRetainingImage(new byte[]{1, 2, 3, 4, 5}, ImageUtil.MIME_TYPE_WEBP);
         var out = new ByteArrayOutputStream();
