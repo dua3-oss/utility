@@ -1,15 +1,18 @@
 package com.dua3.utility.data;
 
+import com.dua3.utility.io.Payload;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.awt.image.BufferedImage;
+import java.util.HexFormat;
 import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -132,6 +135,32 @@ class ImageUtilTest {
         URL url = tmpPng.toUri().toURL();
         Image img = util.load(url);
         assertLoadedTinyImage(img);
+    }
+
+    @Test
+    void testWebPMimeType() throws IOException {
+        HexFormat hex = HexFormat.of();
+        for (String chunk : new String[]{"56503820", "5650384c", "56503858"}) {
+            byte[] bytes = hex.parseHex("524946461000000057454250" + chunk);
+            try (Payload payload = Payload.fromInputStream(new ByteArrayInputStream(bytes))) {
+                assertEquals(ImageUtil.MIME_TYPE_WEBP, ImageUtil.MAGIC.getMimeType(payload));
+                assertArrayEquals(bytes, payload.stream().readAllBytes());
+            }
+        }
+    }
+
+    @Test
+    void testOtherRiffHeadersAreNotWebP() throws IOException {
+        HexFormat hex = HexFormat.of();
+        for (String header : new String[]{
+                "524946461000000057415645666d7420", // RIFF WAVE
+                "524946461000000057454250565038",   // incomplete WebP chunk identifier
+                "52494646100000005745425056503859"  // unrecognized WebP chunk identifier
+        }) {
+            try (Payload payload = Payload.fromInputStream(new ByteArrayInputStream(hex.parseHex(header)))) {
+                assertEquals(Magic.UNKNOWN_MIME_TYPE, ImageUtil.MAGIC.getMimeType(payload));
+            }
+        }
     }
 
     private static void assertLoadedTinyImage(Image img) {

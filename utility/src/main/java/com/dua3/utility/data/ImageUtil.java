@@ -49,7 +49,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      */
     String MIME_TYPE_BMP = "image/bmp";
     /**
-     * Represents the MIME type for the WebP image format.
+     * Represents the MIME type shared by lossy, lossless, and extended WebP images.
      */
     String MIME_TYPE_WEBP = "image/webp";
     /**
@@ -67,9 +67,8 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      */
     enum LoadOption {
         /**
-         * An option in the {@link LoadOption} enum that indicates automatic handling
-         * of memory and data retention when loading images. Images loaded using a lossless format will be written out
-         * as PNG, JPEG images will wite out the original data the imaae was created from.
+         * Automatically determines whether to retain the original data. The JavaFX implementation retains the
+         * original bytes for JPEG and lossy WebP images and writes other images as PNG.
          */
         AUTOMATIC,
         /**
@@ -85,7 +84,8 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
     }
 
     /**
-     * A constant {@link Magic} instance that defines the magic numbers for the know image formats.
+     * Magic numbers for known image formats. Use {@link Magic#getMimeType(Payload)} to include
+     * signatures longer than eight bytes, such as WebP.
      */
     Magic MAGIC = new Magic(List.of(
             // PNG: 89 50 4E 47 0D 0A 1A 0A
@@ -103,10 +103,10 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
             // BMP: 42 4D (BM - Masks first 2 bytes)
             Magic.MagicNumber.of(MIME_TYPE_BMP, 0x424D000000000000L, 0xFFFF000000000000L),
 
-            // WebP: 52 49 46 46 xx xx xx xx (RIFF header - Masks first 4 bytes)
-            // Note: Full WebP validation checks bytes 8-11 for "WEBP", which falls outside
-            // of a single 8-byte long. This detects the RIFF container commonly used for WebP.
-            Magic.MagicNumber.of(MIME_TYPE_WEBP, 0x5249464600000000L, 0xFFFFFFFF00000000L),
+            // WebP: RIFF, four size bytes, WEBP, then VP8 (lossy), VP8L (lossless), or VP8X (extended)
+            Magic.MagicNumber.of(MIME_TYPE_WEBP, 0x5249464600000000L, 0xFFFFFFFF00000000L, 0x5745425056503820L),
+            Magic.MagicNumber.of(MIME_TYPE_WEBP, 0x5249464600000000L, 0xFFFFFFFF00000000L, 0x574542505650384CL),
+            Magic.MagicNumber.of(MIME_TYPE_WEBP, 0x5249464600000000L, 0xFFFFFFFF00000000L, 0x5745425056503858L),
 
             // TIFF (Little Endian): 49 49 2A 00
             Magic.MagicNumber.of(MIME_TYPE_TIFF, 0x49492A0000000000L, 0xFFFFFFFF00000000L),
@@ -473,7 +473,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      * @return an {@link ImageWriter} capable of handling the image format from the payload
      */
     default ImageWriter getImageWriter(Payload payload) {
-        return getImageWriter(MAGIC.getMimeType(payload.magic8Bytes()));
+        return getImageWriter(MAGIC.getMimeType(payload));
     }
 
     /**
@@ -485,7 +485,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      * @return an {@link ImageReader} for the MIME type associated with the provided payload
      */
     default ImageReader getImageReader(Payload payload) {
-        return getImageReader(MAGIC.getMimeType(payload.magic8Bytes()));
+        return getImageReader(MAGIC.getMimeType(payload));
     }
 
     private static int toPremultipliedArgb(int argb) {

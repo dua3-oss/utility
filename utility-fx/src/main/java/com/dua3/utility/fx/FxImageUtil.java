@@ -3,11 +3,13 @@ package com.dua3.utility.fx;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.data.ImageBuffer;
 import com.dua3.utility.data.ImageUtil;
-import com.dua3.utility.data.MutableImage;
 import com.dua3.utility.io.Payload;
 import javafx.scene.image.Image;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
 
 /**
  * Utility class for manipulating JavaFX images.
@@ -34,22 +36,60 @@ public final class FxImageUtil implements ImageUtil<FxImage, FxMutableImage> {
     @Override
     public FxImage load(Payload payload, LoadOption loadOption) throws IOException {
         try (payload) {
-            String mime = MAGIC.getMimeType(payload.magic8Bytes());
-            LoadOption activeLoadOption = loadOption == LoadOption.AUTOMATIC
-                    ? (mime.equals(MIME_TYPE_JPEG) ? LoadOption.RETAIN_DATA : LoadOption.DONT_RETAIN_DATA)
-                    : loadOption;
-
-            return switch (activeLoadOption) {
-                case RETAIN_DATA -> {
-                    // for jpeg, we want to keep the original data in order not to introduce new artifacts
-                    byte[] bytes = payload.stream().readAllBytes();
-                    try (var imageIn = new java.io.ByteArrayInputStream(bytes)) {
-                        yield new FxDataRetainingImage(new Image(imageIn), MIME_TYPE_JPEG, "jpg", bytes);
-                    }
-                }
-                default -> new FxWrappedImage(new Image(payload.stream()));
+            String mime = MAGIC.getMimeType(payload);
+            boolean webp = mime.equals(MIME_TYPE_WEBP);
+            // The last byte of the matched WebP signature distinguishes VP8, VP8L, and VP8X.
+            byte webpVariant = (byte) payload.magicNext8Bytes();
+            boolean retainData = switch (loadOption) {
+                case RETAIN_DATA -> true;
+                case DONT_RETAIN_DATA -> false;
+                case AUTOMATIC -> mime.equals(MIME_TYPE_JPEG) || (webp && webpVariant != 'L');
             };
+
+            InputStream in = payload.stream();
+            if (!retainData) {
+                return new FxWrappedImage(new Image(in));
+            }
+
+            byte[] bytes = in.readAllBytes();
+            try (ByteArrayInputStream imageIn = new ByteArrayInputStream(bytes)) {
+                Image image = new Image(imageIn);
+                if (loadOption == LoadOption.AUTOMATIC && webp && webpVariant == 'X' && !hasLossyWebPData(bytes)) {
+                    return new FxWrappedImage(image);
+                }
+                return webp
+                        ? new FxDataRetainingImage(image, MIME_TYPE_WEBP, "webp", bytes)
+                        : new FxDataRetainingImage(image, MIME_TYPE_JPEG, "jpg", bytes);
+            }
         }
+    }
+
+    private static boolean hasLossyWebPData(byte[] bytes) {
+        ByteBuffer data = ByteBuffer.wrap(bytes);
+        long riffEnd = 8 + Integer.toUnsignedLong(Integer.reverseBytes(data.getInt(4)));
+        return riffEnd <= bytes.length && hasLossyWebPChunk(data, 12, (int) riffEnd, true);
+    }
+
+    private static boolean hasLossyWebPChunk(ByteBuffer data, int start, int end, boolean scanFrames) {
+        for (int offset = start; offset <= end - 8; ) {
+            int type = data.getInt(offset);
+            long size = Integer.toUnsignedLong(Integer.reverseBytes(data.getInt(offset + 4)));
+            int contentStart = offset + 8;
+            long nextChunk = contentStart + size + (size & 1); // RIFF chunks are padded to an even size.
+            if (nextChunk > end) {
+                return false;
+            }
+            if (type == 0x56503820) { // VP8 (lossy)
+                return true;
+            }
+            // ANMF frame data follows a 16-byte frame header.
+            if (scanFrames && type == 0x414E4D46 && size >= 16
+                    && hasLossyWebPChunk(data, contentStart + 16, (int) (contentStart + size), false)) {
+                return true;
+            }
+            offset = (int) nextChunk;
+        }
+        return false;
     }
 
     @Override

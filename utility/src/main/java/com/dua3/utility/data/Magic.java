@@ -1,5 +1,6 @@
 package com.dua3.utility.data;
 
+import com.dua3.utility.io.Payload;
 import com.dua3.utility.lang.LangUtil;
 
 import java.nio.charset.StandardCharsets;
@@ -41,6 +42,19 @@ public class Magic {
          */
         static MagicNumber of(String mimeType, long magicNumber, long mask) {
             return new SimpleMagicNumber(mimeType, magicNumber, mask);
+        }
+
+        /**
+         * Creates a 16-byte signature with a mask for the first eight bytes and an exact match for the next eight.
+         *
+         * @param mimeType the MIME type associated with the signature
+         * @param magicNumber the expected value of the masked first eight bytes
+         * @param mask the bitmask for the first eight bytes
+         * @param nextMagicNumber the expected value of the next eight bytes
+         * @return the extended magic number
+         */
+        static MagicNumber of(String mimeType, long magicNumber, long mask, long nextMagicNumber) {
+            return new ExtendedMagicNumber(mimeType, magicNumber, mask, nextMagicNumber);
         }
 
         /**
@@ -87,6 +101,17 @@ public class Magic {
         boolean matches(long magicNumber);
 
         /**
+         * Checks the first sixteen bytes of a signature, supplied as two big-endian values.
+         *
+         * @param magicNumber the first eight bytes
+         * @param nextMagicNumber the next eight bytes
+         * @return true if the signature matches
+         */
+        default boolean matches(long magicNumber, long nextMagicNumber) {
+            return matches(magicNumber);
+        }
+
+        /**
          * Retrieves the MIME type associated with this MagicNumber instance.
          *
          * @return the MIME type as a String
@@ -109,6 +134,19 @@ public class Magic {
         @Override
         public boolean matches(long magicNumber) {
             return (magicNumber & mask) == this.magicNumber;
+        }
+    }
+
+    private record ExtendedMagicNumber(String mimeType, long magicNumber, long mask, long nextMagicNumber)
+            implements MagicNumber {
+        @Override
+        public boolean matches(long magicNumber) {
+            return false;
+        }
+
+        @Override
+        public boolean matches(long magicNumber, long nextMagicNumber) {
+            return (magicNumber & mask) == this.magicNumber && nextMagicNumber == this.nextMagicNumber;
         }
     }
 
@@ -136,6 +174,23 @@ public class Magic {
     public String getMimeType(long magicNumber) {
         for (MagicNumber mn : magicNumbers) {
             if (mn.matches(magicNumber)) {
+                return mn.mimeType();
+            }
+        }
+        return UNKNOWN_MIME_TYPE;
+    }
+
+    /**
+     * Determines the MIME type from the payload's signature without consuming the payload.
+     *
+     * @param payload the payload to inspect
+     * @return the matching MIME type or the default MIME type
+     */
+    public String getMimeType(Payload payload) {
+        long magicNumber = payload.magic8Bytes();
+        long nextMagicNumber = payload.magicNext8Bytes();
+        for (MagicNumber mn : magicNumbers) {
+            if (mn.matches(magicNumber, nextMagicNumber)) {
                 return mn.mimeType();
             }
         }

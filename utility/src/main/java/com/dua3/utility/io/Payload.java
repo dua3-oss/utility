@@ -34,11 +34,14 @@ import java.util.Optional;
  */
 public final class Payload implements AutoCloseable {
 
+    private static final int HEADER_SIZE = 16;
+
     /** the URI of the resource. */
     private final @Nullable URI uri;
 
     /** The magic bytes stored for inspection. */
     private final long magicBytes;
+    private final long nextMagicBytes;
 
     /** A flag tracking state to enforce single-use consumption. */
     private boolean consumed = false;
@@ -180,17 +183,15 @@ public final class Payload implements AutoCloseable {
 
     private static Payload getPayload(@Nullable URI uri, ReadableByteChannel in) throws IOException {
         if (in instanceof SeekableByteChannel sbc) {
-            // Read up to 8 bytes efficiently using NIO channel.
             long position = sbc.position();
-            ByteBuffer buffer = ByteBuffer.allocate(8);
+            byte[] header = new byte[HEADER_SIZE];
+            ByteBuffer buffer = ByteBuffer.wrap(header);
             int bytesRead;
             do {
                 bytesRead = sbc.read(buffer);
             } while (buffer.hasRemaining() && bytesRead > 0);
-            buffer.flip();
-            long magic = buffer.remaining() >= 8 ? buffer.getLong() : bytesToLong(buffer);
             sbc.position(position);
-            return new Payload(uri, sbc, null, magic);
+            return new Payload(uri, sbc, null, header);
         }
 
         return fromStream(uri, Channels.newInputStream(in));
@@ -201,7 +202,6 @@ public final class Payload implements AutoCloseable {
      */
     @SuppressWarnings("java:S2093") // suppress warning about resource leak, the channel should only be closed in case of an exception
     private static Payload fromPath(@Nullable URI uri, Path path) throws IOException {
-        // Read 8 bytes efficiently using NIO channel
         SeekableByteChannel chnl = null;
         try {
             chnl = Files.newByteChannel(path, StandardOpenOption.READ);
@@ -220,15 +220,14 @@ public final class Payload implements AutoCloseable {
      */
     private static Payload fromStream(@Nullable URI uri, InputStream originalStream) throws IOException {
         try {
-            byte[] header = new byte[8];
-            int bytesRead = originalStream.readNBytes(header, 0, 8);
-            long magic = bytesToLong(header, bytesRead);
+            byte[] header = new byte[HEADER_SIZE];
+            int bytesRead = originalStream.readNBytes(header, 0, header.length);
 
             InputStream stitchedStream = bytesRead > 0
                     ? new SequenceInputStream(new ByteArrayInputStream(header, 0, bytesRead), originalStream)
                     : originalStream;
 
-            return new Payload(uri, null, stitchedStream, magic);
+            return new Payload(uri, null, stitchedStream, header);
         } catch (IOException | RuntimeException e) {
             try {
                 originalStream.close();
@@ -245,17 +244,18 @@ public final class Payload implements AutoCloseable {
      * @param uri the {@code URI} representing the resource associated with the payload.
      * @param protectedStream the {@code InputStream} for the resource, or {@code null}
      *                        if the resource does not originate from a stream.
-     * @param magicBytes a long value representing the payload's "magic bytes,"
-     *                   typically used for type/format identification.
+     * @param header the zero-padded header used for type/format identification
      */
     // Private constructor called by factories
-    private Payload(@Nullable URI uri, @Nullable ReadableByteChannel channel, @Nullable InputStream protectedStream, long magicBytes) {
+    private Payload(@Nullable URI uri, @Nullable ReadableByteChannel channel, @Nullable InputStream protectedStream, byte[] header) {
         assert (channel == null) ^ (protectedStream == null) : "Exactly one of channel or protectedStream must be non-null";
 
         this.uri = uri;
         this.channel = channel;
         this.protectedStream = protectedStream;
-        this.magicBytes = magicBytes;
+        ByteBuffer buffer = ByteBuffer.wrap(header);
+        this.magicBytes = buffer.getLong();
+        this.nextMagicBytes = buffer.getLong();
     }
 
     /**
@@ -273,6 +273,13 @@ public final class Payload implements AutoCloseable {
      * @return the {@code long} value representing the magic bytes of the payload.
      */
     public long magic8Bytes() { return magicBytes; }
+
+    /**
+     * Retrieves bytes 8 through 15 of the payload, in big-endian order and padded with zeros as needed.
+     *
+     * @return the second eight bytes of the payload
+     */
+    public long magicNext8Bytes() { return nextMagicBytes; }
 
     /**
      * Provides an {@code InputStream} for the current instance.
@@ -310,47 +317,6 @@ public final class Payload implements AutoCloseable {
             protectedStream = null;
         }
         return channel;
-    }
-
-    /**
-     * Converts an array of bytes into a long value. The number of bytes to consider
-     * for the conversion is specified by the {@code bytesRead} parameter. If fewer than
-     * 8 bytes are read, the result is right-padded with zeros.
-     * <p>
-     * Bytes are read from the array in big-endian order.
-     *
-     * @param bytes the array of bytes to be converted.
-     * @param bytesRead the number of bytes to read from the array. This value should
-     *                  be between 0 and 8, inclusive.
-     * @return the long value obtained by combining the specified bytes.
-     */
-    private static long bytesToLong(byte[] bytes, int bytesRead) {
-        long value = 0;
-        for (int i = 0; i < Math.min(bytesRead, 8); i++) {
-            value = (value << 8) | (bytes[i] & 0xFF);
-        }
-        if (bytesRead < 8) value <<= (8 - bytesRead) * 8;
-        return value;
-    }
-
-    /**
-     * Converts the remaining bytes in the given {@code ByteBuffer} into a {@code long} value.
-     * If the number of remaining bytes is less than 8, the result is right-padded with zeros.
-     * <p>
-     * Bytes are read in big-endian order.
-     *
-     * @param buffer the {@code ByteBuffer} containing the bytes to convert. The buffer's
-     *               position will be updated as bytes are read.
-     * @return the {@code long} value represented by the bytes in the buffer.
-     */
-    private static long bytesToLong(ByteBuffer buffer) {
-        long value = 0;
-        int bytesRead = buffer.remaining();
-        for (int i = 0; i < bytesRead; i++) {
-            value = (value << 8) | (buffer.get() & 0xFF);
-        }
-        if (bytesRead < 8) value <<= (8 - bytesRead) * 8;
-        return value;
     }
 
     /**
