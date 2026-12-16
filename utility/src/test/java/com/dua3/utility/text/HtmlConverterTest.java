@@ -262,6 +262,19 @@ class HtmlConverterTest {
     }
 
     @Test
+    void preservesExplicitBlackInInlineHtml() {
+        RichText text = new RichTextBuilder()
+                .append("Unstyled ")
+                .push(Style.BLACK)
+                .append("black")
+                .pop(Style.BLACK)
+                .toRichText();
+
+        var converter = HtmlConverter.create(HtmlConverter.preserveExplicitForeground());
+        assertEquals("Unstyled <span style='color: #000000;'>black</span>", converter.convert(text));
+    }
+
+    @Test
     void testUseCss() {
         // Test useCss option
         HtmlConverter withCss = HtmlConverter.create(HtmlConverter.useCss(true));

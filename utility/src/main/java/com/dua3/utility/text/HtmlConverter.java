@@ -93,6 +93,7 @@ public final class HtmlConverter extends TagBasedConverter<String> {
      * This is useful for clipboard consumers that do not honor nested CSS font styles.
      */
     private boolean useLegacyFontTags = false;
+    private boolean preserveExplicitForeground;
 
     /**
      * The line end replacement string used for line/paragraph breaks.
@@ -128,6 +129,16 @@ public final class HtmlConverter extends TagBasedConverter<String> {
      */
     public static HtmlConversionOption useLegacyFontTags(boolean flag) {
         return new HtmlConversionOption(c -> c.setUseLegacyFontTags(flag));
+    }
+
+    /**
+     * Preserve explicit foreground colors in inline HTML, even when they match the base font.
+     * Use this for fragments that may be pasted into a document with a different default color.
+     *
+     * @return the option to use
+     */
+    public static HtmlConversionOption preserveExplicitForeground() {
+        return new HtmlConversionOption(c -> c.preserveExplicitForeground = true);
     }
 
     /**
@@ -749,7 +760,8 @@ public final class HtmlConverter extends TagBasedConverter<String> {
         private boolean isFontChange(FontDef fd) {
             return isDefinedAndDifferent(fd.getFamilies(), currentDefaultFontDef.getFamilies())
                     || isDefinedAndDifferent(fd.getSize(), currentDefaultFontDef.getSize())
-                    || isDefinedAndDifferent(fd.getColor(), currentDefaultFontDef.getColor())
+                    || (preserveExplicitForeground ? fd.getColor() != null
+                            : isDefinedAndDifferent(fd.getColor(), currentDefaultFontDef.getColor()))
                     || isDefinedAndDifferent(normalizeBackgroundColor(fd.getBackgroundColor()), normalizeBackgroundColor(currentDefaultFontDef.getBackgroundColor()))
                     || isDefinedAndDifferent(fd.getType(), currentDefaultFontDef.getType());
         }

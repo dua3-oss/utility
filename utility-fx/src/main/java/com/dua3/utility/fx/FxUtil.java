@@ -455,6 +455,7 @@ public final class FxUtil {
             HtmlConverter converter = HtmlConverter.create(
                     HtmlConverter.useCss(false),
                     HtmlConverter.useLegacyFontTags(true),
+                    HtmlConverter.preserveExplicitForeground(),
                     HtmlConverter.convertLineBreaksTo("<br>\n")
             );
             content.putHtml(converter.convert(text));
