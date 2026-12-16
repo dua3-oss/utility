@@ -1,5 +1,6 @@
 package com.dua3.utility.awt;
 
+import com.dua3.utility.data.DataRetainingImage;
 import com.dua3.utility.data.MutableImage;
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +16,7 @@ import java.util.Vector;
  * A class that represents an image using the Swing BufferedImage API.
  * It implements the Image interface.
  */
-public final class AwtStandardImage implements AwtImage {
+public sealed class AwtStandardImage implements AwtImage {
 
     private final MutableImage image;
 
@@ -141,5 +142,39 @@ public final class AwtStandardImage implements AwtImage {
     @Override
     public WritableRaster copyData(WritableRaster raster) {
         return image.copyData(raster);
+    }
+
+    static final class Retaining extends AwtStandardImage implements DataRetainingImage {
+        private final String mimeType;
+        private final String extension;
+        private final byte[] source;
+
+        Retaining(MutableImage image, String mimeType, String extension, byte[] source) {
+            super(image);
+            this.mimeType = mimeType;
+            this.extension = extension;
+            this.source = source;
+        }
+
+        @Override
+        public String mimeType() {
+            return mimeType;
+        }
+
+        @Override
+        public String defaultExtension() {
+            return extension;
+        }
+
+        @Override
+        public byte[] source() {
+            return source;
+        }
+
+        @Override
+        public Raster getTile(int tileX, int tileY) {
+            // Keep callers from editing pixels backed by retained source data.
+            return getData(super.getTile(tileX, tileY).getBounds());
+        }
     }
 }

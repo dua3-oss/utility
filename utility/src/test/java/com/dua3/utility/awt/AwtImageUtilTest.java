@@ -1,15 +1,21 @@
 package com.dua3.utility.awt;
 
+import com.dua3.utility.data.DataRetainingImage;
 import com.dua3.utility.data.Image;
+import com.dua3.utility.data.ImageUtil;
 import com.dua3.utility.data.MutableImage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -157,20 +163,54 @@ class AwtImageUtilTest {
 
     @Test
     void testLoad_invalidDataThrowsIOException() {
-        byte[] invalidBytes = new byte[]{1, 2, 3, 4};
+        byte[] invalidBytes = {1, 2, 3, 4};
         org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> {
             imageUtil.load(new java.io.ByteArrayInputStream(invalidBytes));
         });
     }
 
     @Test
-    void testLoad() throws Exception {
+    void testAutomaticRetainsJpeg() throws IOException {
         try (InputStream in = AwtImageUtilTest.class.getResourceAsStream("image.jpg")) {
-            AwtImage image = imageUtil.load(in);
-            assertNotNull(image);
+            assertNotNull(in);
+            byte[] jpeg = in.readAllBytes();
+            AwtImage image = imageUtil.load(new ByteArrayInputStream(jpeg));
             assertEquals(1024, image.getWidth());
             assertEquals(1024, image.getHeight());
+            assertRetainedBytes(image, ImageUtil.MIME_TYPE_JPEG, "jpg", jpeg);
+
+            AwtImage pixels = imageUtil.load(new ByteArrayInputStream(jpeg), ImageUtil.LoadOption.DONT_RETAIN_DATA);
+            assertInstanceOf(MutableImage.class, pixels);
+            assertArrayEquals(image.getArgb(), pixels.getArgb());
         }
+    }
+
+    @Test
+    void testPngRetentionByLoadOption() throws IOException {
+        int pixel = 0xFF123456;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        imageUtil.write(imageUtil.createImage(1, 1, new int[]{pixel}), out, ImageUtil.MIME_TYPE_PNG);
+        byte[] png = out.toByteArray();
+
+        AwtImage retained = imageUtil.load(new ByteArrayInputStream(png), ImageUtil.LoadOption.RETAIN_DATA);
+        assertRetainedBytes(retained, ImageUtil.MIME_TYPE_PNG, "png", png);
+
+        // A caller can inspect a tile without changing the retained image's decoded pixels.
+        retained.getTile(0, 0).getDataBuffer().setElem(0, 0);
+        assertArrayEquals(new int[]{pixel}, retained.getArgb());
+
+        AwtImage automatic = imageUtil.load(new ByteArrayInputStream(png), ImageUtil.LoadOption.AUTOMATIC);
+        assertInstanceOf(MutableImage.class, automatic);
+        assertArrayEquals(new int[]{pixel}, automatic.getArgb());
+    }
+
+    private void assertRetainedBytes(AwtImage image, String mimeType, String extension, byte[] expected) throws IOException {
+        DataRetainingImage retained = assertInstanceOf(DataRetainingImage.class, image);
+        assertEquals(mimeType, retained.mimeType());
+        assertEquals(extension, retained.defaultExtension());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        imageUtil.write(image, out, mimeType);
+        assertArrayEquals(expected, out.toByteArray());
     }
 
     @Test

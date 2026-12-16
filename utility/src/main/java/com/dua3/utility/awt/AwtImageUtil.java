@@ -1,6 +1,7 @@
 package com.dua3.utility.awt;
 
 import com.dua3.utility.data.Color;
+import com.dua3.utility.data.ImageSource;
 import com.dua3.utility.data.ImageUtil;
 import com.dua3.utility.data.MutableImage;
 import com.dua3.utility.io.Payload;
@@ -8,8 +9,10 @@ import com.dua3.utility.io.Payload;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Iterator;
 
 /**
@@ -39,7 +42,18 @@ public final class AwtImageUtil implements ImageUtil<AwtImage, MutableImage> {
 
     @Override
     public AwtImage load(Payload payload, LoadOption loadOption) throws IOException {
-        try (ImageInputStream iis = ImageIO.createImageInputStream(payload.stream())) {
+        try (payload) {
+            ImageSource source = ImageSource.fromPayload(payload, loadOption);
+            MutableImage image = readImage(source.stream());
+            byte[] bytes = source.retainedData();
+            return bytes == null
+                    ? image
+                    : new AwtStandardImage.Retaining(image, source.mimeType(), source.defaultExtension(), bytes);
+        }
+    }
+
+    private MutableImage readImage(InputStream stream) throws IOException {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(stream)) {
             Iterator<ImageReader> iter = ImageIO.getImageReaders(iis);
 
             if (!iter.hasNext()) {
@@ -49,10 +63,7 @@ public final class AwtImageUtil implements ImageUtil<AwtImage, MutableImage> {
             ImageReader reader = iter.next();
             try {
                 reader.setInput(iis);
-                BufferedImage image = reader.read(0);
-                MutableImage awtImage = new MutableImage(image.getWidth(), image.getHeight());
-                awtImage.getGraphics().drawImage(image, 0, 0, null);
-                return awtImage;
+                return toMutableImage(reader.read(0));
             } finally {
                 reader.dispose();  // Clean up the reader
             }
@@ -108,7 +119,12 @@ public final class AwtImageUtil implements ImageUtil<AwtImage, MutableImage> {
         }
 
         MutableImage awtImage = createImage(img.getWidth(), img.getHeight());
-        awtImage.getGraphics().drawImage(img, 0, 0, null);
+        Graphics2D graphics = awtImage.createGraphics();
+        try {
+            graphics.drawImage(img, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
         return awtImage;
     }
 }

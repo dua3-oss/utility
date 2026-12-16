@@ -235,7 +235,15 @@ could not be loaded.
 
 ## Changes
 
-## 26.1.0
+## 26.1.0 (in development)
+
+- ImageUtil:
+  - add webp detection
+  - when writing out images with retained data in the original format, write the retained data
+  - retain image data for webp lossy when loading with `LoadOption.AUTOMATIC`
+  - support data retention for AWT images
+
+## 26.0.1
 
 - feature: introduce TextMeasurer
 - fix: bad performance of JavaFX TextPane implementation

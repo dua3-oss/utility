@@ -67,8 +67,8 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      */
     enum LoadOption {
         /**
-         * Automatically determines whether to retain the original data. The JavaFX implementation retains the
-         * original bytes for JPEG and lossy WebP images and writes other images as PNG.
+         * Automatically determines whether to retain the original data. JPEG and lossy WebP images retain their
+         * original bytes. Other images use PNG as their default output format.
          */
         AUTOMATIC,
         /**
@@ -76,9 +76,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
          */
         RETAIN_DATA,
         /**
-         * Do not retain the original image data. In this mode, the image is loaded and the internal representation
-         * created without any reference to the original data. Images loaded in this mode cannot will be written out
-         * in a standard format.
+         * Retain only the decoded pixels and use PNG as the default output format.
          */
         DONT_RETAIN_DATA
     }
