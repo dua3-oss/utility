@@ -123,7 +123,7 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      *
      * @return the default FontUtil instance
      */
-    @SuppressWarnings("java:S1452") // accepted
+    @SuppressWarnings({"java:S1452", "java:S2694"}) // accepted
     static ImageUtil<? extends Image, ? extends MutableImage> getInstance() {
         final class SingletonHolder {
             static final ImageUtil<?, ?> INSTANCE = SpiLoader.builder(ImageUtilProvider.class)
@@ -422,7 +422,8 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
 
     /**
      * Writes the given {@link Image} to the specified {@link OutputStream}
-     * in the specified image format.
+     * in the specified image format. If a {@link DataRetainingImage} has the requested MIME type,
+     * its original bytes are written directly.
      *
      * @param image    the image to write; must not be null
      * @param mimeType the MIME type of the image format (e.g., {@link #MIME_TYPE_PNG}, {@link #MIME_TYPE_JPEG}); must not be null
@@ -430,6 +431,11 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
      * @throws IOException if writing the image fails, including issues with the output stream or unsupported MIME type
      */
     default void write(Image image, OutputStream out, String mimeType) throws IOException {
+        if (image instanceof DataRetainingImage retained && mimeType.equalsIgnoreCase(retained.mimeType())) {
+            retained.write(out);
+            return;
+        }
+
         ImageWriter writer = getImageWriter(mimeType);
 
         try (ImageOutputStream imageOut = ImageIO.createImageOutputStream(out)) {

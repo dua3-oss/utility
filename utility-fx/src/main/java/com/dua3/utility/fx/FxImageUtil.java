@@ -57,9 +57,17 @@ public final class FxImageUtil implements ImageUtil<FxImage, FxMutableImage> {
                 if (loadOption == LoadOption.AUTOMATIC && webp && webpVariant == 'X' && !hasLossyWebPData(bytes)) {
                     return new FxWrappedImage(image);
                 }
-                return webp
-                        ? new FxDataRetainingImage(image, MIME_TYPE_WEBP, "webp", bytes)
-                        : new FxDataRetainingImage(image, MIME_TYPE_JPEG, "jpg", bytes);
+                String extension = switch (mime) {
+                    case MIME_TYPE_BMP -> "bmp";
+                    case MIME_TYPE_GIF -> "gif";
+                    case MIME_TYPE_JPEG -> "jpg";
+                    case MIME_TYPE_PNG -> "png";
+                    case MIME_TYPE_TIFF -> "tiff";
+                    case MIME_TYPE_WEBP -> "webp";
+                    case MIME_TYPE_X_ICON -> "ico";
+                    default -> "bin";
+                };
+                return new FxDataRetainingImage(image, mime, extension, bytes);
             }
         }
     }

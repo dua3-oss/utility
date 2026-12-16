@@ -113,9 +113,14 @@ class FxImageUtilTest extends FxTestBase {
                     assertEquals(2, loaded.height());
 
                     FxImage loadedRetain = util.load(Payload.fromInputStream(new ByteArrayInputStream(pngBytes)), ImageUtil.LoadOption.RETAIN_DATA);
-                    assertInstanceOf(FxDataRetainingImage.class, loadedRetain);
-                    assertEquals(2, loadedRetain.width());
-                    assertEquals(2, loadedRetain.height());
+                    FxDataRetainingImage retained = assertInstanceOf(FxDataRetainingImage.class, loadedRetain);
+                    assertEquals(2, retained.width());
+                    assertEquals(2, retained.height());
+                    assertEquals(ImageUtil.MIME_TYPE_PNG, retained.mimeType());
+                    assertEquals("png", retained.defaultExtension());
+                    baos.reset();
+                    util.write(retained, baos, ImageUtil.MIME_TYPE_PNG);
+                    assertArrayEquals(pngBytes, baos.toByteArray());
                 }
             });
         });
@@ -161,7 +166,7 @@ class FxImageUtilTest extends FxTestBase {
             assertEquals(ImageUtil.MIME_TYPE_WEBP, retained.mimeType());
             assertEquals("webp", retained.defaultExtension());
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            retained.write(out);
+            FxImageUtil.getInstance().write(retained, out, ImageUtil.MIME_TYPE_WEBP);
             assertArrayEquals(bytes, out.toByteArray());
         } else {
             assertInstanceOf(FxWrappedImage.class, image);
