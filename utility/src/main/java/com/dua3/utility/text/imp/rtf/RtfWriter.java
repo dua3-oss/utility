@@ -645,6 +645,7 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
             i += Character.charCount(codePoint);
 
             switch (codePoint) {
+                case RichText.SPLIT_MARKER -> { /* do nothing */ }
                 case '\\' -> buffer.append("\\\\");
                 case '{' -> buffer.append("\\{");
                 case '}' -> buffer.append("\\}");

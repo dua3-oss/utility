@@ -458,10 +458,10 @@ public final class FxUtil {
                     HtmlConverter.convertLineBreaksTo("<br>\n")
             );
             content.putHtml(converter.convert(text));
+            content.putString(text.toRichText().toPlainText());
+        } else {
+            content.putString(csq.toString());
         }
-
-        // plain text
-        content.putString(csq.toString());
 
         clipboard.setContent(content);
     }
@@ -740,8 +740,10 @@ public final class FxUtil {
             addHandler(node::getOnMouseExited, node::setOnMouseExited, handler);
         } else if (eventType == MouseEvent.MOUSE_MOVED) {
             addHandler(node::getOnMouseMoved, node::setOnMouseMoved, handler);
-        } else if (eventType == MouseEvent.MOUSE_DRAGGED) {
-            addHandler(node::getOnMouseDragged, node::setOnMouseDragged, handler);
+        } else {
+            if (eventType == MouseEvent.MOUSE_DRAGGED) {
+                addHandler(node::getOnMouseDragged, node::setOnMouseDragged, handler);
+            }
         }
     }
 

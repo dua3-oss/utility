@@ -20,6 +20,7 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Bounds;
 import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.input.Clipboard;
 import javafx.scene.shape.Path;
 import javafx.scene.text.Font;
 import javafx.scene.transform.Affine;
@@ -295,14 +296,16 @@ class FxUtilTest extends FxTestBase {
     @Test
     void testCopyToClipboardRichText() throws Throwable {
         runOnFxThreadAndWait(() -> {
-            // Test copying rich text to the clipboard
-            RichText richText = RichText.valueOf("Test rich text");
+            RichText richText = new RichTextBuilder().append("Test\n").appendSplitMarker()
+                    .append("rich text").toRichText();
             FxUtil.copyToClipboard(richText);
 
-            // Verify the clipboard content
             Optional<String> clipboardText = FxUtil.getStringFromClipboard();
             assertTrue(clipboardText.isPresent(), "Clipboard should contain text");
-            assertTrue(clipboardText.get().contains("Test"), "Clipboard text should contain the plain text");
+            assertEquals("Test\nrich text", clipboardText.get());
+            String rtf = Clipboard.getSystemClipboard().getRtf();
+            assertNotNull(rtf);
+            assertFalse(rtf.contains("\\u0?"), rtf);
         });
     }
 

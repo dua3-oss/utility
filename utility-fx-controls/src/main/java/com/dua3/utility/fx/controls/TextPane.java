@@ -99,6 +99,7 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.SequencedCollection;
 import java.util.Set;
 import java.util.TreeMap;
@@ -173,6 +174,18 @@ public class TextPane extends Control implements RichTextPane {
             int length = text.get().toRichText().length();
             updateSelection(Math.min(selectionAnchor, length), Math.min(selectionCaret, length));
         });
+        if (!(this instanceof TextEditorPane)) {
+            addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+                if (event.getTarget() == this) {
+                    processSelectableKeyPressed(event);
+                }
+            });
+            addEventFilter(KeyEvent.KEY_TYPED, event -> {
+                if (event.getTarget() == this) {
+                    processSelectableKeyTyped(event);
+                }
+            });
+        }
     }
 
     /**
@@ -571,12 +584,7 @@ public class TextPane extends Control implements RichTextPane {
                 tableNode.autosize();
                 double prefHeight = tableNode.prefHeight(-1);
                 double tableY = computeInlineNodeY(placement, prefHeight, tableNode.getBaselineOffset());
-                var sourcePosition = RichTextTableHelper.sourcePositionForPoint(
-                        tableNode.tableLayout(),
-                        (float) (point.getX() - placement.x()),
-                        (float) (point.getY() - tableY),
-                        FONT_UTIL
-                );
+                var sourcePosition = tableNode.sourcePositionForPoint(point.getX() - placement.x(), point.getY() - tableY);
                 if (sourcePosition.isPresent()) {
                     return sourcePosition.getAsInt();
                 }
@@ -665,6 +673,9 @@ public class TextPane extends Control implements RichTextPane {
 
     private int selectionHitTest(MouseEvent event) {
         Point2D point = selectionContentPoint(event);
+        if (getSkin() instanceof TextPaneSkin skin) {
+            return skin.selectionHitTest(point);
+        }
         double availableWidth = selectionAvailableWidth();
         return sourcePositionForPoint(point, availableWidth, selectionVisualLines(availableWidth));
     }
@@ -1226,6 +1237,7 @@ public class TextPane extends Control implements RichTextPane {
         private final TiledCanvas canvas = new TiledCanvas();
         private Rectangle2D viewport = Rectangle2D.EMPTY;
         private Font tableFont = FONT_UTIL.getDefaultFont();
+        private RichTextTableHelper.@Nullable TableLayout cachedTableLayout;
 
         private TableNode(RichTextTableHelper.Table table, float availableWidth) {
             this.table = table;
@@ -1234,8 +1246,11 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private void setTableFont(Font font) {
-            tableFont = font;
-            requestLayout();
+            if (!tableFont.equals(font)) {
+                tableFont = font;
+                cachedTableLayout = null;
+                requestLayout();
+            }
         }
 
         @Override
@@ -1263,14 +1278,21 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private RichTextTableHelper.TableLayout tableLayout() {
-            return RichTextTableHelper.layout(
-                    table,
-                    FONT_UTIL,
-                    tableFont,
-                    availableWidth,
-                    availableWidth < Float.MAX_VALUE,
-                    CELL_PADDING
-            );
+            if (cachedTableLayout == null) {
+                cachedTableLayout = RichTextTableHelper.layout(
+                        table,
+                        FONT_UTIL,
+                        tableFont,
+                        availableWidth,
+                        availableWidth < Float.MAX_VALUE,
+                        CELL_PADDING
+                );
+            }
+            return cachedTableLayout;
+        }
+
+        private OptionalInt sourcePositionForPoint(double x, double y) {
+            return RichTextTableHelper.sourcePositionForPoint(tableLayout(), (float) x, (float) y, FONT_UTIL);
         }
     }
 
@@ -1622,6 +1644,8 @@ public class TextPane extends Control implements RichTextPane {
         private RichText lastText = RichText.emptyText();
         private Font lastFont = FontUtil.getInstance().getDefaultFont();
         private boolean lastWrapText;
+        private RichTextPaneLayoutHelper.@Nullable Layout<InlineControlPlacement> renderedLayout;
+        private @Nullable List<VisualLine> selectionLines;
         private boolean blink = true;
         private @Nullable Rectangle caretNode;
         private final @Nullable TextEditorPane editor;
@@ -1829,9 +1853,6 @@ public class TextPane extends Control implements RichTextPane {
             control.displayScaleProperty().addListener((obs, oldVal, newVal) -> invalidate());
             control.widthProperty().addListener((obs, oldVal, newVal) -> invalidate());
             control.heightProperty().addListener((obs, oldVal, newVal) -> invalidate());
-            control.selectableProperty().addListener((obs, oldVal, newVal) -> invalidate());
-            control.selection.addListener((obs, oldVal, newVal) -> invalidate());
-            control.focusedProperty().addListener((obs, oldVal, newVal) -> updateCaretAnimationState());
             scrollPane.viewportBoundsProperty().addListener((obs, oldVal, newVal) -> {
                 if (control.isWrapText() && oldVal.getWidth() != newVal.getWidth()) {
                     invalidate();
@@ -1841,6 +1862,9 @@ public class TextPane extends Control implements RichTextPane {
             registerChangeListener(contentPane.localToSceneTransformProperty(), obs -> paintVisibleTiles());
 
             if (editor != null) {
+                control.selectableProperty().addListener((obs, oldVal, newVal) -> invalidate());
+                control.selection.addListener((obs, oldVal, newVal) -> invalidate());
+                control.focusedProperty().addListener((obs, oldVal, newVal) -> updateCaretAnimationState());
                 caretVisibilityRequested = true;
                 editor.selectionProperty().addListener((obs, oldVal, newVal) -> {
                     restartCaretAnimation();
@@ -1867,7 +1891,10 @@ public class TextPane extends Control implements RichTextPane {
                 scrollPane.addEventFilter(KeyEvent.KEY_PRESSED, editor::processKeyPressed);
                 scrollPane.addEventFilter(KeyEvent.KEY_TYPED, editor::processKeyTyped);
                 scrollPane.focusedProperty().addListener((obs, oldVal, newVal) -> updateCaretAnimationState());
+                updateCaretAnimationState();
             } else {
+                registerChangeListener(control.selectableProperty(), obs -> refreshSelectionOverlay());
+                registerChangeListener(control.selection, obs -> refreshSelectionOverlay());
                 // TextPane is normally display-only. When explicitly made selectable, route only
                 // selection and copy interactions through the ScrollPane; editing remains disabled.
                 scrollPane.addEventFilter(MouseEvent.MOUSE_PRESSED, control::processSelectableMousePressed);
@@ -1875,8 +1902,6 @@ public class TextPane extends Control implements RichTextPane {
                 scrollPane.addEventFilter(KeyEvent.KEY_PRESSED, control::processSelectableKeyPressed);
                 scrollPane.addEventFilter(KeyEvent.KEY_TYPED, control::processSelectableKeyTyped);
             }
-
-            updateCaretAnimationState();
         }
 
         private static final class TiledContentBackground extends Pane {
@@ -2607,6 +2632,8 @@ public class TextPane extends Control implements RichTextPane {
                 }
             }
 
+            renderedLayout = layout;
+            selectionLines = null;
             renderEditorOverlay(control, availableWidth, layout);
             if (editor != null && caretVisibilityRequested) {
                 Bounds viewport = scrollPane.getViewportBounds();
@@ -2922,14 +2949,7 @@ public class TextPane extends Control implements RichTextPane {
             renderRangeMarkers(layout, highlightLayer, control.textHighlights);
             caretLayer.getChildren().clear();
             caretNode = null;
-
-            IndexRange selection = control.getSelection();
-            if ((editor != null || control.isSelectable()) && selection.getLength() > 0) {
-                Paint fill = javafx.scene.paint.Color.color(0.25, 0.45, 0.85, 0.35);
-                renderRangeMarkers(layout, selectionLayer, List.of(new TextHighlight(selection, fill)));
-            } else {
-                selectionLayer.getChildren().clear();
-            }
+            renderSelectionOverlay(layout);
 
             if (editor != null && ((TextEditorPane) control).isEditable() && hasEditorFocus(control)) {
                 CaretInfo caretInfo = null;
@@ -2975,6 +2995,43 @@ public class TextPane extends Control implements RichTextPane {
                     caretNode.setOpacity(blink ? 0.0 : 1.0);
                     caretLayer.getChildren().add(caretNode);
                 }
+            }
+        }
+
+        private int selectionHitTest(Point2D point) {
+            if (dirty) {
+                refreshIfNeeded();
+            }
+            var layout = Objects.requireNonNull(renderedLayout);
+            for (InlineControlPlacement placement : layout.placements()) {
+                if (placement.node() instanceof TableNode tableNode) {
+                    var position = tableNode.sourcePositionForPoint(
+                            point.getX() - tableNode.getLayoutX(), point.getY() - tableNode.getLayoutY());
+                    if (position.isPresent()) {
+                        return position.getAsInt();
+                    }
+                }
+            }
+            if (selectionLines == null) {
+                selectionLines = getSkinnable().selectionVisualLines(lastAvailableWidth);
+            }
+            return RichTextVisualLayoutHelper.indexForPoint(selectionLines, point.getX(), point.getY());
+        }
+
+        private void refreshSelectionOverlay() {
+            if (renderedLayout != null && !dirty) {
+                renderSelectionOverlay(renderedLayout);
+            }
+        }
+
+        private void renderSelectionOverlay(RichTextPaneLayoutHelper.Layout<InlineControlPlacement> layout) {
+            TextPane control = getSkinnable();
+            IndexRange selection = control.getSelection();
+            if ((editor != null || control.isSelectable()) && selection.getLength() > 0) {
+                Paint fill = javafx.scene.paint.Color.color(0.25, 0.45, 0.85, 0.35);
+                renderRangeMarkers(layout, selectionLayer, List.of(new TextHighlight(selection, fill)));
+            } else {
+                selectionLayer.getChildren().clear();
             }
         }
 
@@ -3047,7 +3104,8 @@ public class TextPane extends Control implements RichTextPane {
                         int from = Math.max(range.getStart(), fragStart);
                         int to = Math.min(range.getEnd(), run.getEnd());
                         double x1 = fragment.x() + textWidth(fontUtil, run, from - fragStart, fragment.font());
-                        double x2 = fragment.x() + textWidth(fontUtil, run, to - fragStart, fragment.font());
+                        double x2 = fragment.x() + (to == run.getEnd()
+                                ? fragment.w() : textWidth(fontUtil, run, to - fragStart, fragment.font()));
                         addRangeMarker(layer, new Rectangle(Math.min(x1, x2), lineTop,
                                 Math.max(1.0, Math.abs(x2 - x1)), lineHeight), highlight.fill());
                     }
