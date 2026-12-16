@@ -1645,7 +1645,7 @@ public class TextPane extends Control implements RichTextPane {
         private Font lastFont = FontUtil.getInstance().getDefaultFont();
         private boolean lastWrapText;
         private RichTextPaneLayoutHelper.@Nullable Layout<InlineControlPlacement> renderedLayout;
-        private @Nullable List<VisualLine> selectionLines;
+        private @Nullable SelectionGeometry selectionGeometry;
         private boolean blink = true;
         private @Nullable Rectangle caretNode;
         private final @Nullable TextEditorPane editor;
@@ -2633,7 +2633,7 @@ public class TextPane extends Control implements RichTextPane {
             }
 
             renderedLayout = layout;
-            selectionLines = null;
+            selectionGeometry = null;
             renderEditorOverlay(control, availableWidth, layout);
             if (editor != null && caretVisibilityRequested) {
                 Bounds viewport = scrollPane.getViewportBounds();
@@ -3012,11 +3012,22 @@ public class TextPane extends Control implements RichTextPane {
                     }
                 }
             }
-            if (selectionLines == null) {
-                selectionLines = getSkinnable().selectionVisualLines(lastAvailableWidth);
+            if (selectionGeometry == null) {
+                selectionGeometry = new SelectionGeometry(
+                        RichTextVisualLayoutHelper.visualLinesFromFragments(layout.renderLines(), FONT_UTIL),
+                        layoutTables(layout)
+                );
             }
-            return RichTextVisualLayoutHelper.indexForPoint(selectionLines, point.getX(), point.getY());
+            List<VisualLine> lines = selectionGeometry.lines();
+            if (!lines.isEmpty() && point.getY() >= lines.getLast().top() + lines.getLast().height()) {
+                return getSkinnable().getText().length();
+            }
+            int layoutPosition = RichTextVisualLayoutHelper.indexForPoint(lines, point.getX(), point.getY());
+            int position = layout.layoutTextData().layoutToSourcePosition(layoutPosition);
+            return positionWithoutTablePlaceholders(position, selectionGeometry.tables());
         }
+
+        private record SelectionGeometry(List<VisualLine> lines, List<RichTextTableHelper.Table> tables) {}
 
         private void refreshSelectionOverlay() {
             if (renderedLayout != null && !dirty) {
@@ -3044,10 +3055,7 @@ public class TextPane extends Control implements RichTextPane {
             }
 
             var textData = layout.layoutTextData();
-            var tables = layout.placements().stream().map(InlineControlPlacement::node)
-                    .filter(TableNode.class::isInstance).map(TableNode.class::cast)
-                    .map(node -> node.tableLayout().table()).distinct()
-                    .sorted(Comparator.comparingInt(RichTextTableHelper.Table::start)).toList();
+            var tables = layoutTables(layout);
             NavigableMap<Integer, TextHighlight> sourceRanges = new TreeMap<>();
             NavigableMap<Integer, TextHighlight> layoutRanges = new TreeMap<>();
             for (TextHighlight highlight : highlights) {
@@ -3111,6 +3119,26 @@ public class TextPane extends Control implements RichTextPane {
                     }
                 }
             }
+        }
+
+        private static List<RichTextTableHelper.Table> layoutTables(
+                RichTextPaneLayoutHelper.Layout<InlineControlPlacement> layout
+        ) {
+            return layout.placements().stream().map(InlineControlPlacement::node)
+                    .filter(TableNode.class::isInstance).map(TableNode.class::cast)
+                    .map(node -> node.table).distinct()
+                    .sorted(Comparator.comparingInt(RichTextTableHelper.Table::start)).toList();
+        }
+
+        private static int positionWithoutTablePlaceholders(int position, List<RichTextTableHelper.Table> tables) {
+            for (var table : tables) {
+                if (position <= table.start()) {
+                    break;
+                }
+                // Restore the table's source length, excluding its placeholder and restored newline.
+                position += table.end() - table.start() - 2;
+            }
+            return position;
         }
 
         private static int positionWithTablePlaceholders(int position, List<RichTextTableHelper.Table> tables) {

@@ -186,6 +186,27 @@ public final class RichTextVisualLayoutHelper {
         return List.copyOf(lines);
     }
 
+    /**
+     * Builds hit-test lines directly from positioned fragments without changing their coordinates.
+     * The returned positions index the laid-out text, not the original source.
+     *
+     * @param renderLines the positioned fragment lines used for rendering
+     * @param fontUtil font utility used for glyph metrics
+     * @return immutable visual lines in layout coordinates
+     */
+    public static List<VisualLine> visualLinesFromFragments(
+            List<List<FragmentedText.Fragment>> renderLines, FontUtil fontUtil
+    ) {
+        List<VisualLine> lines = new ArrayList<>(renderLines.size());
+        for (var fragments : renderLines) {
+            VisualLine line = toLocalVisualLine(fragments, position -> position, fontUtil, 1.0);
+            if (line != null) {
+                lines.add(line);
+            }
+        }
+        return List.copyOf(lines);
+    }
+
     private static double paragraphIndent(RichText text, int start, int end) {
         int index = start < end ? start : start - 1;
         if (index < 0 || index >= text.length()) return 0.0;
