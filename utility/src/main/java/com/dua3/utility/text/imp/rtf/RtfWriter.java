@@ -160,16 +160,18 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
         }
 
         private void finishParagraphBeforeTable(RichText source, int start, int end) {
-            // If the source did not terminate the paragraph, keep its text out of the first cell.
+            // Ensure text preceding the table does not become part of its first cell.
             for (int i = end - 1; i >= start; i--) {
-                char ch = source.charAt(i);
-                if (ch == RichText.SPLIT_MARKER) {
-                    continue;
+                switch (source.charAt(i)) {
+                    case RichText.SPLIT_MARKER -> {/* ignore */}
+                    case '\r', '\n' -> {
+                        return;
+                    }
+                    default -> {
+                        appendControlWord("par");
+                        return;
+                    }
                 }
-                if (ch != '\r' && ch != '\n') {
-                    appendControlWord("par");
-                }
-                break;
             }
         }
 
