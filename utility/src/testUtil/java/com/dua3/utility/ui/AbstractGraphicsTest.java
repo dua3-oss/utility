@@ -246,6 +246,25 @@ public abstract class AbstractGraphicsTest {
 
     protected abstract Image convertImage(BufferedImage testImage);
 
+    @Test
+    protected void testNearestNeighborImageDrawingPreservesDefaultInterpolation() {
+        BufferedImage source = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
+        source.setRGB(0, 0, Color.BLACK.argb());
+        source.setRGB(1, 0, Color.WHITE.argb());
+        Image image = convertImage(source);
+
+        graphics().setTransformation(AffineTransformation2f.scale(4));
+        graphics().drawImage(image, 0, 0, Graphics.ImageInterpolation.NEAREST_NEIGHBOR);
+        graphics().drawImage(image, 3, 0);
+
+        BufferedImage rendered = getRenderedImage();
+        assertEquals(Color.BLACK.argb(), rendered.getRGB(3, 1));
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(4, 1));
+        int blended = rendered.getRGB(15, 1);
+        assertNotEquals(Color.BLACK.argb(), blended);
+        assertNotEquals(Color.WHITE.argb(), blended);
+    }
+
     /**
      * Test for basic shape drawing methods
      */

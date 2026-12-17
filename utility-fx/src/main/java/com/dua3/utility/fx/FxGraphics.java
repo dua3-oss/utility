@@ -215,10 +215,20 @@ public class FxGraphics implements Graphics {
     }
 
     @Override
-    public void drawImage(Image image, float x, float y) {
+    public void drawImage(Image image, float x, float y, ImageInterpolation interpolation) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        gc.drawImage(IMAGE_UTIL.toImage(image).fxImage(), x, y);
+        var fxImage = IMAGE_UTIL.toImage(image).fxImage();
+        if (interpolation == ImageInterpolation.NEAREST_NEIGHBOR && gc.isImageSmoothing()) {
+            gc.setImageSmoothing(false);
+            try {
+                gc.drawImage(fxImage, x, y);
+            } finally {
+                gc.setImageSmoothing(true);
+            }
+        } else {
+            gc.drawImage(fxImage, x, y);
+        }
     }
 
     @Override

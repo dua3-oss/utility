@@ -115,7 +115,7 @@ class GraphicsTest {
         @Override public FontUtil getFontUtil() { return FontUtil.getInstance(); }
         @Override public Font getDefaultFont() { return font; }
         @Override public void reset() {}
-        @Override public void drawImage(Image image, float x, float y) {}
+        @Override public void drawImage(Image image, float x, float y, ImageInterpolation interpolation) {}
         @Override public void strokeRect(float x, float y, float w, float h) {}
         @Override public void fillRect(float x, float y, float w, float h) {}
         @Override public void strokeEllipse(float x, float y, float rx, float ry, float angle) {}

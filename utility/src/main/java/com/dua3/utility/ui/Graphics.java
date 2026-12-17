@@ -28,6 +28,14 @@ import java.util.function.DoubleBinaryOperator;
  */
 public interface Graphics extends AutoCloseable {
 
+    /** Interpolation to use when drawing a transformed image. */
+    enum ImageInterpolation {
+        /** Use the graphics backend's current interpolation. */
+        DEFAULT,
+        /** Select the closest source pixel without blending. */
+        NEAREST_NEIGHBOR
+    }
+
     /**
      * Get the width of this {@code Graphics} instance.
      *
@@ -77,7 +85,19 @@ public interface Graphics extends AutoCloseable {
      * @param x The x-coordinate of the top-left corner where the image will be drawn.
      * @param y The y-coordinate of the top-left corner where the image will be drawn.
      */
-    void drawImage(Image image, float x, float y);
+    default void drawImage(Image image, float x, float y) {
+        drawImage(image, x, y, ImageInterpolation.DEFAULT);
+    }
+
+    /**
+     * Draws the specified image with the given interpolation, without changing subsequent draws.
+     *
+     * @param image The image to be drawn.
+     * @param x The x-coordinate of the top-left corner where the image will be drawn.
+     * @param y The y-coordinate of the top-left corner where the image will be drawn.
+     * @param interpolation The interpolation to use for this draw.
+     */
+    void drawImage(Image image, float x, float y, ImageInterpolation interpolation);
 
     /**
      * Draws the specified image at the given coordinates.

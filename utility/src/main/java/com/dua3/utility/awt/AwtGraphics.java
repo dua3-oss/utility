@@ -16,6 +16,7 @@ import org.apache.logging.log4j.Logger;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
@@ -366,14 +367,21 @@ public final class AwtGraphics implements Graphics {
     }
 
     @Override
-    public void drawImage(Image image, float x, float y) {
+    public void drawImage(Image image, float x, float y, ImageInterpolation interpolation) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        g2d.drawImage(
-                IMAGE_UTIL.toImage(image),
-                Math.round(x), Math.round(y),
-                null
-        );
+        var awtImage = IMAGE_UTIL.toImage(image);
+        if (interpolation == ImageInterpolation.DEFAULT) {
+            g2d.drawImage(awtImage, Math.round(x), Math.round(y), null);
+        } else {
+            Graphics2D nearest = (Graphics2D) g2d.create();
+            try {
+                nearest.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                nearest.drawImage(awtImage, Math.round(x), Math.round(y), null);
+            } finally {
+                nearest.dispose();
+            }
+        }
     }
 
     @Override

@@ -237,6 +237,9 @@ could not be loaded.
 
 ## 26.1.0 (in development)
 
+- Graphics:
+  - drawImage() accepts an additional parameter to use nearest neighbour instead of default interpolation
+
 - ImageUtil:
   - add webp detection
   - when writing out images with retained data in the original format, write the retained data
@@ -251,7 +254,7 @@ could not be loaded.
   - fix: bad performance of JavaFX TextPane text selection implementation
 
 - Ohter changes
-  - markdown conversion fixes
+  - markdown conversion fixes and improvements
 
 ## 26.0.1
 
