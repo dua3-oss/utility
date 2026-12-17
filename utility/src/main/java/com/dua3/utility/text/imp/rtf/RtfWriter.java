@@ -13,11 +13,14 @@ import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.RichTextBuilderExtBase;
 import com.dua3.utility.text.RichTextBuilderExtBase.ButtonData;
 import com.dua3.utility.text.RichTextBuilderExtBase.HyperlinkData;
-import com.dua3.utility.text.RichTextRuns;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
 import com.dua3.utility.text.ToRichText;
 import com.dua3.utility.ui.InlineNode;
+import com.dua3.utility.ui.RichTextTableHelper;
+import com.dua3.utility.ui.RichTextTableHelper.Cell;
+import com.dua3.utility.ui.RichTextTableHelper.Row;
+import com.dua3.utility.ui.RichTextTableHelper.Table;
 import com.dua3.utility.ui.VAnchor;
 import org.jspecify.annotations.Nullable;
 
@@ -49,15 +52,17 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
     private static final double DEFAULT_FONT_SIZE_PT = 12.0;
     private static final double DEFAULT_ASCENT_RATIO = 0.8;
     private static final double DEFAULT_DESCENT_RATIO = 0.2;
+    private static final int DEFAULT_TABLE_WIDTH_TWIPS = 8640;
+    private static final int TABLE_HALF_CELL_GAP_TWIPS = 90;
     private static final Base64.Encoder STYLE_NAMES_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private final Map<String, Integer> fontIndexByName;
     private final Map<Color, Integer> colorIndexByColor;
 
-    private RtfWriter(ToRichText text) {
+    private RtfWriter(RichText text) {
         LinkedHashMap<String, Integer> fonts = new LinkedHashMap<>();
         LinkedHashMap<Color, Integer> colors = new LinkedHashMap<>();
 
-        for (Run run : text.toRichText()) {
+        for (Run run : text) {
             FontDef fontDef = run.getFontDef();
 
             String family = fontDef.getFamily();
@@ -86,7 +91,8 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
      * @return the generated RTF string
      */
     public static String write(ToRichText text) {
-        return new RtfWriter(text).convert(text);
+        RichText source = text.toRichText();
+        return new RtfWriter(source).convert(source);
     }
 
     @Override
@@ -125,11 +131,79 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
 
         @Override
         protected AttributeBasedConverterImpl<String> append(ToRichText text) {
-            RichTextRuns runs = text instanceof RichTextRuns rtr ? rtr : text.toRichText();
-            for (Run run : runs) {
-                appendRun(run);
+            RichText source = text.toRichText();
+            List<Table> tables = RichTextTableHelper.tablesForExport(source);
+            if (tables.isEmpty()) {
+                appendRuns(source);
+                return this;
+            }
+
+            int position = 0;
+            for (Table table : tables) {
+                if (position < table.start()) {
+                    appendRuns(source.subSequence(position, table.start()));
+                    finishParagraphBeforeTable(source, position, table.start());
+                }
+                appendTable(table);
+                position = table.end();
+            }
+            if (position < source.length()) {
+                appendRuns(source.subSequence(position));
             }
             return this;
+        }
+
+        private void appendRuns(RichText text) {
+            for (Run run : text) {
+                appendRun(run);
+            }
+        }
+
+        private void finishParagraphBeforeTable(RichText source, int start, int end) {
+            // If the source did not terminate the paragraph, keep its text out of the first cell.
+            for (int i = end - 1; i >= start; i--) {
+                char ch = source.charAt(i);
+                if (ch == RichText.SPLIT_MARKER) {
+                    continue;
+                }
+                if (ch != '\r' && ch != '\n') {
+                    appendControlWord("par");
+                }
+                break;
+            }
+        }
+
+        private void appendTable(Table table) {
+            for (Row row : table.rows()) {
+                appendControlWord("trowd");
+                appendControlWord("trgaph", TABLE_HALF_CELL_GAP_TWIPS);
+                appendControlWord("trleft", 0);
+                if (row.header()) {
+                    appendControlWord("trhdr");
+                }
+
+                int columns = row.cells().size();
+                int tableWidth = Math.max(DEFAULT_TABLE_WIDTH_TWIPS, columns);
+                for (int column = 1; column <= columns; column++) {
+                    appendControlWord("cellx", (int) ((long) tableWidth * column / columns));
+                }
+
+                for (Cell cell : row.cells()) {
+                    appendControlWord("pard");
+                    appendControlWord("intbl");
+                    appendControlWord(switch (cell.alignment()) {
+                        case NONE, LEFT -> "ql";
+                        case CENTER -> "qc";
+                        case RIGHT -> "qr";
+                    });
+                    if (!cell.text().isEmpty()) {
+                        appendRuns(cell.text());
+                    }
+                    appendControlWord("cell");
+                }
+                appendControlWord("row");
+            }
+            appendControlWord("pard");
         }
 
         private void appendHeader() {

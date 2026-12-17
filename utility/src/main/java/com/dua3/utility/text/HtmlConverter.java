@@ -5,6 +5,7 @@ import com.dua3.utility.data.Image;
 import com.dua3.utility.data.ImageUtil;
 import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.ui.InlineNode;
+import com.dua3.utility.ui.RichTextTableHelper;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,10 +34,6 @@ public final class HtmlConverter extends TagBasedConverter<String> {
     private static final String SPAN_CLOSE = "</span>";
     private static final String CSS_CLASS_WILDCARD_PLACEHOLDER = "any";
 
-    /**
-     * Flag indicating whether a new paragraph should be started when more text is appended.
-     */
-    private boolean startNewParagraph = false;
 
     /**
      * The style mappings of this converter.
@@ -555,9 +553,57 @@ public final class HtmlConverter extends TagBasedConverter<String> {
     private class HtmlConverterImpl extends TagBasedConverterImpl<String> {
 
         private final StringBuilder buffer;
+        private boolean startNewParagraph;
 
         HtmlConverterImpl() {
             this.buffer = new StringBuilder();
+        }
+
+        @Override
+        protected TagBasedConverterImpl<String> append(ToRichText text) {
+            RichText source = text.toRichText();
+            List<RichTextTableHelper.Table> tables = RichTextTableHelper.tablesForExport(source);
+            if (tables.isEmpty()) {
+                return super.append(source);
+            }
+
+            int position = 0;
+            for (RichTextTableHelper.Table table : tables) {
+                if (position < table.start()) {
+                    super.append(source.subSequence(position, table.start()));
+                }
+                appendTable(table);
+                position = table.end();
+            }
+            if (position < source.length()) {
+                super.append(source.subSequence(position));
+            }
+            return this;
+        }
+
+        private void appendTable(RichTextTableHelper.Table table) {
+            breakLine();
+            buffer.append("<table>\n");
+            for (RichTextTableHelper.Row row : table.rows()) {
+                String tag = row.header() ? "th" : "td";
+                buffer.append("<tr>");
+                for (RichTextTableHelper.Cell cell : row.cells()) {
+                    buffer.append('<').append(tag);
+                    if (cell.alignment() != RichTextTableHelper.ColumnAlignment.NONE) {
+                        buffer.append(" style='text-align: ").append(cell.alignment().name().toLowerCase(Locale.ROOT)).append('\'');
+                    }
+                    buffer.append('>');
+                    startNewParagraph = false;
+                    super.append(cell.text());
+                    if (startNewParagraph) {
+                        buffer.append(lineEndReplacement);
+                    }
+                    buffer.append("</").append(tag).append('>');
+                }
+                buffer.append("</tr>\n");
+            }
+            buffer.append("</table>\n");
+            startNewParagraph = false;
         }
 
         @Override

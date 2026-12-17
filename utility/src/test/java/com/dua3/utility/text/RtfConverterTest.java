@@ -4,6 +4,7 @@ import com.dua3.utility.data.Color;
 import com.dua3.utility.data.Image;
 import com.dua3.utility.data.ImageUtil;
 import com.dua3.utility.ui.InlineNode;
+import com.dua3.utility.ui.RichTextTableHelper.ColumnAlignment;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
+import static com.dua3.utility.ui.RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN;
+import static com.dua3.utility.ui.RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT;
+import static com.dua3.utility.ui.RichTextTableHelper.ATTRIBUTE_TABLE_HEADER;
+import static com.dua3.utility.ui.RichTextTableHelper.ATTRIBUTE_TABLE_ID;
+import static com.dua3.utility.ui.RichTextTableHelper.ATTRIBUTE_TABLE_ROW;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,6 +56,126 @@ class RtfConverterTest {
                 .apply(Map.of(Style.TEXT_INDENT_LEFT, 40.0f), 6, 7);
         RichText actual = converter.toRichText(converter.fromRichText(source));
         assertEquals(40.0f, actual.attributesAt(6).get(Style.TEXT_INDENT_LEFT));
+    }
+
+    @Test
+    void writesNativeTableWithStyledAndEmptyCellsBetweenParagraphs() {
+        RtfConverter converter = RtfConverter.get().orElseThrow();
+        RichTextBuilder builder = new RichTextBuilder();
+        RichText.valueOf("Before\n\n", Style.ITALIC).appendTo(builder);
+        startTableRow(builder, 0, true);
+        appendTableCell(builder, 0, ColumnAlignment.LEFT, RichText.valueOf("First", Style.BOLD));
+        appendTableCell(builder, 1, ColumnAlignment.CENTER, RichText.valueOf("Middle", Style.BOLD));
+        appendTableCell(builder, 2, ColumnAlignment.RIGHT, RichText.valueOf("Last", Style.BOLD));
+        endTableRow(builder);
+
+        String target = "https://example.org";
+        InlineNode<String> link = new InlineNode<>("Link", RichTextBuilderExtBase.INLINE_NODE_MIME_TYPE_HYPERLINK,
+                RichTextBuilderExtBase.encodeInlineHyperlinkData(target, "Link"));
+        Image image = ImageUtil.getInstance().createImage(1, 1, new int[]{Color.RED.argb()});
+        InlineNode<Image> picture = new InlineNode<>(image, image.mimeType(), InlineNode.encodeArgbImageData(image));
+
+        startTableRow(builder, 1, false);
+        appendTableCell(builder, 0, ColumnAlignment.LEFT, RichText.valueOf("Plain "), RichText.valueOf("Bold", Style.BOLD));
+        appendTableCell(builder, 1, ColumnAlignment.CENTER);
+        appendTableCell(builder, 2, ColumnAlignment.RIGHT, inlineNodeText("table-link", link), inlineNodeText("table-picture", picture));
+        endTableRow(builder);
+        RichText.valueOf("\nAfter\toutside", Style.UNDERLINE).appendTo(builder);
+        RichText source = builder.toRichText();
+
+        String rtf = converter.fromRichText(source);
+        String[] rows = rtf.split("\\\\trowd\\b");
+        assertEquals(3, rows.length);
+        assertTrue(rows[0].contains("Before\\par \\par "));
+        assertTrue(rows[1].contains("\\trhdr "));
+        assertFalse(rows[2].contains("\\trhdr "));
+        Pattern cellBoundary = Pattern.compile("\\\\cellx(\\d+)");
+        List<Integer> boundaries = cellBoundary.matcher(rows[1]).results().map(m -> Integer.parseInt(m.group(1))).toList();
+        assertEquals(3, boundaries.size());
+        assertTrue(0 < boundaries.get(0) && boundaries.get(0) < boundaries.get(1) && boundaries.get(1) < boundaries.get(2));
+        assertEquals(boundaries, cellBoundary.matcher(rows[2]).results().map(m -> Integer.parseInt(m.group(1))).toList());
+        Pattern cellEnd = Pattern.compile("\\\\cell\\b");
+        assertEquals(3, cellEnd.matcher(rows[1]).results().count());
+        assertEquals(3, cellEnd.matcher(rows[2]).results().count());
+        assertTrue(rows[1].contains("\\intbl \\ql "));
+        assertTrue(rows[2].contains("\\intbl \\qc \\cell "));
+        assertTrue(rows[2].contains("\\intbl \\qr "));
+        assertTrue(rows[2].contains("\\fldinst HYPERLINK \"" + target + "\""));
+        assertTrue(rows[2].contains("{\\pict\\pngblip"));
+        assertTrue(rows[2].contains("\\row \\pard "));
+        assertEquals(1, Pattern.compile("\\\\tab\\b").matcher(rtf).results().count(), "only the ordinary tab is emitted as a tab");
+
+        RichText actual = converter.toRichText(rtf);
+        assertEquals(source.toString(), actual.toString());
+        assertStyle(actual, "Before", false, true, false, false);
+        assertStyle(actual, "First", true, false, false, false);
+        assertStyle(actual, "Plain", false, false, false, false);
+        assertStyle(actual, "Bold", true, false, false, false);
+        assertStyle(actual, "After", false, false, true, false);
+    }
+
+    @Test
+    void writesNativeTableForSelectionClippedInsideCells() {
+        RtfConverter converter = RtfConverter.get().orElseThrow();
+        RichTextBuilder builder = new RichTextBuilder();
+        builder.append("Before\n");
+        startTableRow(builder, 0, true);
+        appendTableCell(builder, 0, ColumnAlignment.LEFT, RichText.valueOf("Unselected"));
+        appendTableCell(builder, 1, ColumnAlignment.RIGHT, RichText.valueOf("PrefixKeep", Style.BOLD));
+        endTableRow(builder);
+        startTableRow(builder, 1, false);
+        appendTableCell(builder, 0, ColumnAlignment.LEFT, RichText.valueOf("ShowsTail", Style.ITALIC));
+        appendTableCell(builder, 1, ColumnAlignment.RIGHT, RichText.valueOf("Omitted"));
+        endTableRow(builder);
+        builder.append("After");
+
+        RichText source = builder.toRichText();
+        RichText selection = source.subSequence(source.indexOf("Keep"), source.indexOf("Tail"));
+        String rtf = converter.fromRichText(selection);
+
+        assertEquals(2, Pattern.compile("\\\\row\\b").matcher(rtf).results().count());
+        assertEquals(4, Pattern.compile("\\\\cell\\b").matcher(rtf).results().count(), "clipped rows keep both observed columns");
+        assertTrue(rtf.contains("\\intbl \\qr "));
+        assertTrue(rtf.contains("\\intbl \\ql "));
+        assertTrue(rtf.contains("\\b Keep"));
+        assertTrue(rtf.contains("\\i Shows"));
+        for (String excluded : List.of("Before", "Unselected", "Prefix", "Tail", "Omitted", "After")) {
+            assertFalse(rtf.contains(excluded), "serialized text outside selection: " + excluded);
+        }
+    }
+
+    @Test
+    void selectionInsideOneCellWithoutDelimitersRemainsOrdinaryRichText() {
+        RtfConverter converter = RtfConverter.get().orElseThrow();
+        RichTextBuilder builder = new RichTextBuilder();
+        startTableRow(builder, 0, false);
+        appendTableCell(builder, 0, ColumnAlignment.CENTER, RichText.valueOf("Only part of a cell", Style.ITALIC));
+        endTableRow(builder);
+        RichText source = builder.toRichText();
+
+        String rtf = converter.fromRichText(source.subSequence(source.indexOf("part"), source.indexOf(" of")));
+
+        assertFalse(rtf.contains("\\trowd"));
+        RichText actual = converter.toRichText(rtf);
+        assertEquals("part", actual.toString());
+        assertStyle(actual, "part", false, true, false, false);
+    }
+
+    @Test
+    void ordinaryTabsAndNewlinesRemainPlainRtfWhenTableMetadataIsIncomplete() {
+        RtfConverter converter = RtfConverter.get().orElseThrow();
+        RichText source = RichText.valueOf("Styled\ttext\n", Style.BOLD)
+                .apply(Map.of(ATTRIBUTE_TABLE_ID, 1, ATTRIBUTE_TABLE_ROW, 0), 0, 6);
+
+        String rtf = converter.fromRichText(source);
+
+        assertFalse(rtf.contains("\\trowd"));
+        assertFalse(rtf.contains("\\intbl"));
+        assertTrue(rtf.contains("\\tab "));
+        assertTrue(rtf.contains("\\par "));
+        RichText actual = converter.toRichText(rtf);
+        assertEquals(source.toString(), actual.toString());
+        assertStyle(actual, "Styled", true, false, false, false);
     }
 
     @Test
@@ -496,6 +623,35 @@ class RtfConverterTest {
         assertEquals(24.0f, actual.runAt(actual.indexOf("24.0")).getFontDef().getSize());
         assertEquals(32.0f, actual.runAt(actual.indexOf("32.0")).getFontDef().getSize());
         assertEquals(44.0f, actual.runAt(actual.indexOf("44.0")).getFontDef().getSize());
+    }
+
+    private static void startTableRow(RichTextBuilder builder, int row, boolean header) {
+        builder.push(ATTRIBUTE_TABLE_ID, 1);
+        builder.push(ATTRIBUTE_TABLE_ROW, row);
+        builder.push(ATTRIBUTE_TABLE_HEADER, header);
+    }
+
+    private static void endTableRow(RichTextBuilder builder) {
+        builder.append('\n');
+        builder.pop(ATTRIBUTE_TABLE_HEADER);
+        builder.pop(ATTRIBUTE_TABLE_ROW);
+        builder.pop(ATTRIBUTE_TABLE_ID);
+    }
+
+    private static void appendTableCell(RichTextBuilder builder, int column, ColumnAlignment alignment, RichText... contents) {
+        builder.push(ATTRIBUTE_TABLE_COLUMN, column);
+        builder.push(ATTRIBUTE_TABLE_COLUMN_ALIGNMENT, alignment);
+        for (RichText content : contents) {
+            content.appendTo(builder);
+        }
+        builder.append('\t');
+        builder.pop(ATTRIBUTE_TABLE_COLUMN_ALIGNMENT);
+        builder.pop(ATTRIBUTE_TABLE_COLUMN);
+    }
+
+    private static RichText inlineNodeText(String styleName, InlineNode<?> node) {
+        Style style = Style.create(styleName, Map.entry(RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE, node));
+        return RichText.valueOf(String.valueOf(RichTextBuilderExtBase.INLINE_NODE_MARKER), style);
     }
 
     private static void assertStyle(RichText text, String token, Boolean bold, Boolean italic, Boolean underline, Boolean strikeThrough) {

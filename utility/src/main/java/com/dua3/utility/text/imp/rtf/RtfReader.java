@@ -491,8 +491,8 @@ public final class RtfReader {
                 case "li" -> style.indentLeftPoints = hasParameter ? Math.max(0.0f, parameter * (float) POINTS_PER_TWIP) : 0.0f;
                 case "up" -> style.baselineShiftHalfPoints = hasParameter ? Math.max(0, parameter) : 0;
                 case "dn" -> style.baselineShiftHalfPoints = hasParameter ? -Math.max(0, parameter) : 0;
-                case "par", "line" -> appendStyledText("\n");
-                case "tab" -> appendStyledText("\t");
+                case "par", "line", "row" -> appendStyledText("\n");
+                case "tab", "cell" -> appendStyledText("\t");
                 default -> {
                     // ignore unsupported control words
                 }

@@ -60,6 +60,36 @@ class RichTextTableHelperTest {
     }
 
     @Test
+    void exportsOnlySelectedTextAndKeepsClippedRowsAligned() {
+        RichText source = tableText();
+        String original = source.toString();
+        RichText selection = source.subSequence(original.indexOf("Value") + 2, original.indexOf("first") + 3);
+
+        var table = RichTextTableHelper.tablesForExport(selection).getFirst();
+        assertEquals(0, table.start());
+        assertEquals(selection.length(), table.end());
+        assertEquals(List.of("", "lue"), cellTexts(table.rows().getFirst()));
+        assertEquals(List.of("fir", ""), cellTexts(table.rows().getLast()));
+        assertEquals(RichTextTableHelper.ColumnAlignment.RIGHT, table.rows().getLast().cells().getLast().alignment());
+        assertTrue(RichTextTableHelper.tablesForExport(source.subSequence(1, 4)).isEmpty());
+    }
+
+    @Test
+    void keepsTabsAndLineBreaksInsideAnExportedCell() {
+        RichTextBuilder builder = new RichTextBuilder();
+        appendCell(builder, 7, 0, true, 0, "LEFT", "\tTitle\ncontinued");
+        appendCell(builder, 7, 0, true, 1, "RIGHT", "");
+        appendRowEnd(builder, 7, 0, true);
+
+        var table = RichTextTableHelper.tablesForExport(builder.toRichText()).getFirst();
+        assertEquals(List.of("\tTitle\ncontinued", ""), cellTexts(table.rows().getFirst()));
+    }
+
+    private static List<String> cellTexts(RichTextTableHelper.Row row) {
+        return row.cells().stream().map(cell -> cell.text().toString()).toList();
+    }
+
+    @Test
     void laysOutCellsWithPaddingAndCompleteGrid() {
         RichTextTableHelper.Table table = RichTextTableHelper.tables(tableText()).getFirst();
         Font font = FontUtil.getInstance().getDefaultFont();

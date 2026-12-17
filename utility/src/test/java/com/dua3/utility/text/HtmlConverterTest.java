@@ -8,6 +8,7 @@ package com.dua3.utility.text;
 import com.dua3.utility.data.Image;
 import com.dua3.utility.data.ImageUtil;
 import com.dua3.utility.ui.InlineNode;
+import com.dua3.utility.ui.RichTextTableHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -32,6 +33,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class HtmlConverterTest {
+
+    @Test
+    void convertsClippedRichTextTableWithoutFlatteningItsCells() {
+        RichTextBuilder builder = new RichTextBuilder();
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ID, 1);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ROW, 0);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER, true);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN, 0);
+        builder.append("Name\t");
+        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN, 1);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT, "CENTER");
+        builder.push(Style.BOLD);
+        builder.append("<Important>");
+        builder.pop(Style.BOLD);
+        builder.append('\t');
+        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT);
+        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN);
+        builder.append('\n');
+        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER);
+        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ROW);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ROW, 1);
+        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN, 0);
+        builder.append("Some text");
+
+        RichText text = builder.toRichText();
+        HtmlConverter converter = HtmlConverter.create();
+        assertEquals("""
+                <table>
+                <tr><th></th><th style='text-align: center'><b>&lt;Important&gt;</b></th></tr>
+                <tr><td>Some</td><td style='text-align: center'></td></tr>
+                </table>
+                """, converter.convert(text.subSequence("Name\t".length(), text.length() - " text".length())));
+        assertEquals("<b>Important</b>", converter.convert(text.subSequence("Name\t<".length(), "Name\t<Important".length())));
+    }
 
     @Test
     void testEmbeddedStyle() {

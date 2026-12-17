@@ -51,8 +51,6 @@ public abstract class TagBasedConverter<T> implements RichTextConverter<T> {
      */
     protected abstract static class TagBasedConverterImpl<T> {
 
-        private List<Style> currentStyles = new ArrayList<>();
-
         /**
          * Constructs an instance of {@code TagBasedConverterImpl}.
          */
@@ -141,6 +139,7 @@ public abstract class TagBasedConverter<T> implements RichTextConverter<T> {
             List<AttributeChange> openAttributes = new ArrayList<>();
             TextAttributes currentAttributes = TextAttributes.none();
 
+            List<Style> currentStyles = new ArrayList<>();
             List<Style> openStyles = new ArrayList<>();
             RichTextRuns runs = text instanceof RichTextRuns rtr ? rtr : text.toRichText();
             for (Run run : runs) {
@@ -174,7 +173,7 @@ public abstract class TagBasedConverter<T> implements RichTextConverter<T> {
                 boolean attributesChanged = !attributesToClose.isEmpty() || !attributesToOpen.isEmpty();
                 int stylesToKeepOpen = attributesChanged
                         ? 0
-                        : stylesToClose.stream().mapToInt(currentStyles::indexOf).min().orElseGet(() -> currentStyles.size());
+                        : stylesToClose.stream().mapToInt(currentStyles::indexOf).min().orElse(currentStyles.size());
                 List<Style> closingStyles = currentStyles.subList(stylesToKeepOpen, currentStyles.size());
 
                 // the styles that were closed but not contained in stylesToClose must be reopened again 

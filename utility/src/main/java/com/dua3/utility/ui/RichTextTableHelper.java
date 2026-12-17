@@ -15,8 +15,6 @@ import com.dua3.utility.text.VerticalAlignment;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -66,42 +64,59 @@ public final class RichTextTableHelper {
      * @return all complete tables in source order
      */
     public static List<Table> tables(RichText source) {
-        Map<Integer, TableAccumulator> tables = new LinkedHashMap<>();
-        for (int index = 0; index < source.length(); index++) {
-            Map<String, @Nullable Object> attributes = source.attributesAt(index);
+        return tables(source, false);
+    }
+
+    /**
+     * Extracts tables for export, including rows and cells clipped by a text selection.
+     * A selection confined to the contents of one cell is ordinary rich text. For a selection spanning several
+     * cells, missing cells in the first or last row are left empty to preserve column positions.
+     *
+     * @param source structurally annotated rich text
+     * @return the tables in source order
+     */
+    public static List<Table> tablesForExport(RichText source) {
+        return tables(source, true);
+    }
+
+    private static List<Table> tables(RichText source, boolean allowClipped) {
+        List<Table> tables = new ArrayList<>();
+        TableAccumulator table = null;
+        int start = 0;
+        for (Run run : source) {
+            int end = start + run.length();
+            Map<String, @Nullable Object> attributes = run.getAttributes();
             Integer tableId = integerAttribute(attributes, ATTRIBUTE_TABLE_ID);
             Integer rowIndex = integerAttribute(attributes, ATTRIBUTE_TABLE_ROW);
-            if (tableId == null || rowIndex == null) {
-                continue;
+            if (table != null && (tableId == null || table.id != tableId
+                    || (rowIndex == null && !onlySplitMarkers(source, start, end)))) {
+                table.toTable(source, allowClipped).ifPresent(tables::add);
+                table = null;
             }
-
-            TableAccumulator table = tables.computeIfAbsent(tableId, TableAccumulator::new);
-            table.include(index);
-            RowAccumulator row = table.rows.computeIfAbsent(rowIndex, RowAccumulator::new);
-            row.include(index, Boolean.TRUE.equals(attributes.get(ATTRIBUTE_TABLE_HEADER)));
-
-            if (source.charAt(index) == '\t') {
+            if (tableId != null && rowIndex != null) {
+                if (table == null) {
+                    table = new TableAccumulator(tableId, start);
+                }
+                table.end = end;
+                RowAccumulator row = table.rows.computeIfAbsent(rowIndex, RowAccumulator::new);
+                row.include(start, end, Boolean.TRUE.equals(attributes.get(ATTRIBUTE_TABLE_HEADER)));
                 Integer columnIndex = integerAttribute(attributes, ATTRIBUTE_TABLE_COLUMN);
                 if (columnIndex != null) {
                     row.addCell(
                             columnIndex,
                             columnAlignment(attributes.get(ATTRIBUTE_TABLE_COLUMN_ALIGNMENT)),
-                            row.nextCellStart,
-                            index,
-                            source.runAt(index).getFontDef().getBackgroundColor()
+                            start,
+                            end,
+                            run.getFontDef().getBackgroundColor()
                     );
-                    row.nextCellStart = index + 1;
                 }
-            } else if (source.charAt(index) == '\n') {
-                row.complete(index + 1);
             }
+            start = end;
         }
-
-        return tables.values().stream()
-                .map(table -> table.toTable(source, presentation(source, table.id)))
-                .flatMap(Optional::stream)
-                .sorted(Comparator.comparingInt(Table::start))
-                .toList();
+        if (table != null) {
+            table.toTable(source, allowClipped).ifPresent(tables::add);
+        }
+        return List.copyOf(tables);
     }
 
     /**
@@ -690,6 +705,22 @@ public final class RichTextTableHelper {
         return value instanceof Integer integer ? integer : null;
     }
 
+    private static boolean onlySplitMarkers(RichText source, int start, int end) {
+        for (int i = start; i < end; i++) {
+            if (source.charAt(i) != RichText.SPLIT_MARKER) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int endWithoutSplitMarkers(RichText source, int start, int end) {
+        while (end > start && source.charAt(end - 1) == RichText.SPLIT_MARKER) {
+            end--;
+        }
+        return end;
+    }
+
     private static ColumnAlignment columnAlignment(@Nullable Object value) {
         if (value instanceof Enum<?> alignment) {
             return columnAlignment(alignment.name());
@@ -706,15 +737,12 @@ public final class RichTextTableHelper {
         };
     }
 
-    private static Presentation presentation(RichText source, int tableId) {
+    private static Presentation presentation(RichText source) {
         Color color = DEFAULT_BORDER_COLOR;
         float width = DEFAULT_BORDER_WIDTH;
         boolean colorFound = false;
         boolean widthFound = false;
         for (Run run : source) {
-            if (!Integer.valueOf(tableId).equals(run.getAttributes().get(ATTRIBUTE_TABLE_ID))) {
-                continue;
-            }
             for (Style style : run.getStyles()) {
                 if (!colorFound && style.get(STYLE_ATTRIBUTE_BORDER_COLOR) instanceof Color borderColor) {
                     color = borderColor;
@@ -863,30 +891,66 @@ public final class RichTextTableHelper {
     private static final class TableAccumulator {
         private final int id;
         private final Map<Integer, RowAccumulator> rows = new TreeMap<>();
-        private int start = Integer.MAX_VALUE;
+        private final int start;
         private int end;
 
-        private TableAccumulator(int id) {
+        private TableAccumulator(int id, int start) {
             this.id = id;
+            this.start = start;
         }
 
-        private void include(int position) {
-            start = Math.min(start, position);
-            end = Math.max(end, position + 1);
-        }
-
-        private Optional<Table> toTable(RichText source, Presentation presentation) {
-            if (rows.values().stream().anyMatch(row -> !row.isComplete())) {
-                return Optional.empty();
+        private Optional<Table> toTable(RichText source, boolean allowClipped) {
+            List<Row> completedRows = new ArrayList<>(rows.size());
+            int position = start;
+            for (RowAccumulator row : rows.values()) {
+                if (row.start < position || !onlySplitMarkers(source, position, row.start)) {
+                    return Optional.empty();
+                }
+                position = row.end;
+                if (allowClipped && row.cells.isEmpty() && completedRows.isEmpty() && row.hasRowTerminator(source, row.start)) {
+                    continue; // selection starts on a row separator, after its last cell
+                }
+                Optional<Row> completedRow = row.toRow(source, allowClipped && row.end == end);
+                if (completedRow.isEmpty()) {
+                    return Optional.empty();
+                }
+                completedRows.add(completedRow.orElseThrow());
             }
-            List<Row> completedRows = rows.values().stream()
-                    .map(row -> row.toRow(source))
-                    .flatMap(Optional::stream)
-                    .toList();
             if (completedRows.isEmpty()) {
                 return Optional.empty();
             }
-            return Optional.of(new Table(id, start, end, completedRows, presentation));
+            Row firstRow = completedRows.getFirst();
+            if (allowClipped && completedRows.size() == 1 && firstRow.cells().size() == 1
+                    && onlySplitMarkers(source, firstRow.cells().getFirst().end(), end)) {
+                return Optional.empty(); // selected only a portion of a single cell
+            }
+            List<Row> tableRows = allowClipped ? padClippedRows(completedRows) : List.copyOf(completedRows);
+            return Optional.of(new Table(id, start, end, tableRows, presentation(source.subSequence(start, end))));
+        }
+
+        private static List<Row> padClippedRows(List<Row> rows) {
+            Map<Integer, ColumnAlignment> columns = new TreeMap<>();
+            for (Row row : rows) {
+                for (Cell cell : row.cells()) {
+                    columns.putIfAbsent(cell.column(), cell.alignment());
+                }
+            }
+            return rows.stream().map(row -> {
+                if (row.cells().size() == columns.size()) {
+                    return row;
+                }
+                List<Cell> cells = new ArrayList<>(columns.size());
+                int index = 0;
+                for (Map.Entry<Integer, ColumnAlignment> column : columns.entrySet()) {
+                    if (index < row.cells().size() && row.cells().get(index).column() == column.getKey()) {
+                        cells.add(row.cells().get(index++));
+                    } else {
+                        int offset = index < row.cells().size() ? row.cells().get(index).start() : row.end();
+                        cells.add(new Cell(column.getKey(), offset, offset, column.getValue(), null, RichText.emptyText()));
+                    }
+                }
+                return new Row(row.index(), row.start(), row.end(), row.header(), List.copyOf(cells));
+            }).toList();
         }
     }
 
@@ -894,54 +958,61 @@ public final class RichTextTableHelper {
         private final int index;
         private final Map<Integer, CellAccumulator> cells = new TreeMap<>();
         private int start = Integer.MAX_VALUE;
-        private int end = -1;
-        private int nextCellStart = -1;
+        private int end;
         private boolean header;
 
         private RowAccumulator(int index) {
             this.index = index;
         }
 
-        private void include(int position, boolean header) {
-            if (nextCellStart < 0) {
-                nextCellStart = position;
-            }
-            start = Math.min(start, position);
+        private void include(int start, int end, boolean header) {
+            this.start = Math.min(this.start, start);
+            this.end = end;
             //noinspection NonShortCircuitBooleanExpression
             this.header |= header;
         }
 
         private void addCell(int column, ColumnAlignment alignment, int start, int end, @Nullable Color backgroundColor) {
-            cells.put(column, new CellAccumulator(column, start, end, alignment, backgroundColor));
+            CellAccumulator previous = cells.get(column);
+            cells.put(column, new CellAccumulator(column, previous == null ? start : previous.start(), end, alignment, backgroundColor));
         }
 
-        private void complete(int end) {
-            this.end = end;
-        }
-
-        private Optional<Row> toRow(RichText source) {
-            if (end < 0 || cells.isEmpty()) {
+        private Optional<Row> toRow(RichText source, boolean allowClipped) {
+            if (cells.isEmpty()) {
                 return Optional.empty();
             }
             List<Cell> completedCells = new ArrayList<>(cells.size());
+            int position = start;
             for (CellAccumulator cell : cells.values()) {
-                if (cell.start < 0 || cell.end < cell.start) {
+                if (cell.start < position || !onlySplitMarkers(source, position, cell.start)) {
                     return Optional.empty();
                 }
+                int cellEnd = endWithoutSplitMarkers(source, cell.start, cell.end);
+                boolean hasDelimiter = cellEnd > cell.start && source.charAt(cellEnd - 1) == '\t';
+                if (!hasDelimiter && !(allowClipped && onlySplitMarkers(source, cell.end, end))) {
+                    return Optional.empty();
+                }
+                int contentEnd = hasDelimiter ? endWithoutSplitMarkers(source, cell.start, cellEnd - 1) : cellEnd;
                 completedCells.add(new Cell(
                         cell.column,
                         cell.start,
-                        cell.end,
+                        contentEnd,
                         cell.alignment,
                         cell.backgroundColor,
-                        source.subSequence(cell.start, cell.end)
+                        source.subSequence(cell.start, contentEnd)
                 ));
+                position = cell.end;
+            }
+            if (!hasRowTerminator(source, position) && !(allowClipped && onlySplitMarkers(source, position, end))) {
+                return Optional.empty();
             }
             return Optional.of(new Row(index, start, end, header, List.copyOf(completedCells)));
         }
 
-        private boolean isComplete() {
-            return end >= 0 && !cells.isEmpty();
+        private boolean hasRowTerminator(RichText source, int position) {
+            int rowEnd = endWithoutSplitMarkers(source, position, end);
+            return rowEnd > position && source.charAt(rowEnd - 1) == '\n'
+                    && onlySplitMarkers(source, position, rowEnd - 1);
         }
     }
 
