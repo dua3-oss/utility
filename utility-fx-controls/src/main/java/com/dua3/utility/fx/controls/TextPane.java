@@ -3019,12 +3019,19 @@ public class TextPane extends Control implements RichTextPane {
                 );
             }
             List<VisualLine> lines = selectionGeometry.lines();
-            if (!lines.isEmpty() && point.getY() >= lines.getLast().top() + lines.getLast().height()) {
-                return getSkinnable().getText().length();
+            if (lines.isEmpty()) {
+                return 0;
             }
-            int layoutPosition = RichTextVisualLayoutHelper.indexForPoint(lines, point.getX(), point.getY());
-            int position = layout.layoutTextData().layoutToSourcePosition(layoutPosition);
-            return positionWithoutTablePlaceholders(position, selectionGeometry.tables());
+            for (VisualLine line : lines) {
+                if (point.getY() < line.top() + line.height()) {
+                    // In a vertical gap, stop at the next line's start regardless of x.
+                    int layoutPosition = point.getY() < line.top() ? line.start()
+                            : RichTextVisualLayoutHelper.indexForX(line, point.getX());
+                    int position = layout.layoutTextData().layoutToSourcePosition(layoutPosition);
+                    return positionWithoutTablePlaceholders(position, selectionGeometry.tables());
+                }
+            }
+            return getSkinnable().getText().length();
         }
 
         private record SelectionGeometry(List<VisualLine> lines, List<RichTextTableHelper.Table> tables) {}

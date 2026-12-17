@@ -189,6 +189,7 @@ public final class RichTextVisualLayoutHelper {
     /**
      * Builds hit-test lines directly from positioned fragments without changing their coordinates.
      * The returned positions index the laid-out text, not the original source.
+     * Lines without a text range are omitted: an empty run can carry font metrics but its offset is not meaningful.
      *
      * @param renderLines the positioned fragment lines used for rendering
      * @param fontUtil font utility used for glyph metrics
@@ -200,7 +201,7 @@ public final class RichTextVisualLayoutHelper {
         List<VisualLine> lines = new ArrayList<>(renderLines.size());
         for (var fragments : renderLines) {
             VisualLine line = toLocalVisualLine(fragments, position -> position, fontUtil, 1.0);
-            if (line != null) {
+            if (line != null && line.length() > 0) {
                 lines.add(line);
             }
         }
