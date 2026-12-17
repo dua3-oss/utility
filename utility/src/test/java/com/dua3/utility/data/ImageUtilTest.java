@@ -4,15 +4,21 @@ import com.dua3.utility.io.Payload;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.HexFormat;
 import javax.imageio.ImageIO;
 
@@ -171,6 +177,27 @@ class ImageUtilTest {
 
         assertSaveFallback(util, image, ImageUtil.SaveOption.LOSSLESS, ImageUtil.MIME_TYPE_PNG, "png", 0x00000000);
         assertSaveFallback(util, image, ImageUtil.SaveOption.LOSSY, ImageUtil.MIME_TYPE_JPEG, "jpg", 0xFFFFFFFF);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2})
+    void testAppendAsDataUrlFinishesBase64AndLeavesWriterOpen(int remainder) throws IOException {
+        ImageUtil<?, ?> util = ImageUtil.getInstance();
+        byte[] png = Files.readAllBytes(tmpPng);
+        // Add trailing bytes after the PNG end marker to exercise each Base64 tail length.
+        byte[] data = Arrays.copyOf(png, png.length + Math.floorMod(remainder - png.length, 3));
+        Image image = util.load(new ByteArrayInputStream(data), ImageUtil.LoadOption.RETAIN_DATA);
+        String expected = "data:image/png;base64," + Base64.getEncoder().encodeToString(data);
+
+        assertEquals(expected, util.toDataUrl(image, ImageUtil.SaveOption.LOSSLESS));
+
+        StringWriter html = new StringWriter();
+        try (BufferedWriter writer = new BufferedWriter(html)) {
+            writer.append("<img src='");
+            util.appendAsDataUrl(writer, image, ImageUtil.SaveOption.LOSSLESS);
+            writer.append("'>");
+        }
+        assertEquals("<img src='" + expected + "'>", html.toString());
     }
 
     private static void assertSaveFallback(ImageUtil<?, ?> util, Image image, ImageUtil.SaveOption option,

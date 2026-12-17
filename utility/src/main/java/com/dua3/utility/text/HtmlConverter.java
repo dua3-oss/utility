@@ -7,10 +7,9 @@ import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.ui.InlineNode;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -94,6 +93,7 @@ public final class HtmlConverter extends TagBasedConverter<String> {
      */
     private boolean useLegacyFontTags = false;
     private boolean preserveExplicitForeground;
+    private boolean inlineImages;
 
     /**
      * The line end replacement string used for line/paragraph breaks.
@@ -139,6 +139,26 @@ public final class HtmlConverter extends TagBasedConverter<String> {
      */
     public static HtmlConversionOption preserveExplicitForeground() {
         return new HtmlConversionOption(c -> c.preserveExplicitForeground = true);
+    }
+
+    /**
+     * Request that image renderers embed referenced images as data URLs instead of linking to them.
+     * Images without a URL are embedded even when this option is absent.
+     * When supported by the document, this option may read local or remote image URLs.
+     *
+     * @return the option to use
+     */
+    public static HtmlConversionOption inlineImages() {
+        return new HtmlConversionOption(c -> c.inlineImages = true);
+    }
+
+    /**
+     * Tests whether referenced images should be embedded.
+     *
+     * @return whether image renderers should embed referenced images
+     */
+    public boolean isInlineImages() {
+        return inlineImages;
     }
 
     /**
@@ -212,6 +232,17 @@ public final class HtmlConverter extends TagBasedConverter<String> {
      */
     public static HtmlConversionOption mapAttribute(String attribute, Function<AttributeChange, HtmlTag> mapper) {
         return new HtmlConversionOption(c -> c.addAttributeMapping(attribute, mapper));
+    }
+
+    /**
+     * Map an attribute using the active converter settings.
+     *
+     * @param attribute the attribute to map
+     * @param mapper the mapper receiving the converter and the attribute change
+     * @return the option to use
+     */
+    public static HtmlConversionOption mapAttribute(String attribute, BiFunction<HtmlConverter, AttributeChange, HtmlTag> mapper) {
+        return new HtmlConversionOption(c -> c.addAttributeMapping(attribute, change -> mapper.apply(c, change)));
     }
 
     /**
@@ -798,21 +829,28 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             }
         }
 
-        private boolean appendInlineNode(Run run, InlineNode<?> inlineNode) {
+        private void appendInlineNode(Run run, InlineNode<?> inlineNode) {
             String mimeType = inlineNode.getMimeType();
             if (RichTextBuilderExtBase.INLINE_NODE_MIME_TYPE_HYPERLINK.equals(mimeType)) {
                 RichTextBuilderExtBase.HyperlinkData data = RichTextBuilderExtBase.decodeInlineHyperlinkData(inlineNode.getData());
                 appendHyperlink(data.target(), data.text());
-                return true;
+                return;
             }
             if (RichTextBuilderExtBase.INLINE_NODE_MIME_TYPE_BUTTON.equals(mimeType)) {
                 RichTextBuilderExtBase.ButtonData data = RichTextBuilderExtBase.decodeInlineButtonData(inlineNode.getData());
                 appendHyperlink(data.target(), data.text());
-                return true;
+                return;
             }
 
             Image image = toImage(inlineNode);
-            return image != null && appendImage(run, image);
+            boolean isImage = image != null;
+            if (isImage) {
+                try {
+                    appendImage(run, image);
+                } catch (IOException e) {
+                    throw new UncheckedIOException("error when appending image", e);
+                }
+            }
         }
 
         private void appendHyperlink(String target, String text) {
@@ -829,16 +867,11 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             buffer.append("</a>");
         }
 
-        private boolean appendImage(Run run, Image image) {
-            String imageData = encodeImageAsPng(image);
-            if (imageData == null) {
-                return false;
-            }
-
+        private boolean appendImage(Run run, Image image) throws IOException {
             ImageDimensions dimensions = imageDimensions(run, image);
-            buffer.append("<img src='data:image/png;base64,")
-                    .append(imageData)
-                    .append("' width='")
+            buffer.append("<img src='");
+            ImageUtil.getInstance().appendAsDataUrl(buffer, image, ImageUtil.SaveOption.LOSSLESS);
+            buffer.append("' width='")
                     .append(dimensions.width())
                     .append("' height='")
                     .append(dimensions.height())
@@ -881,14 +914,6 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             }
         }
 
-        private static @Nullable String encodeImageAsPng(Image image) {
-            try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                ImageUtil.getInstance().write(image, out, ImageUtil.MIME_TYPE_PNG);
-                return Base64.getEncoder().encodeToString(out.toByteArray());
-            } catch (IOException | RuntimeException ignored) {
-                return null;
-            }
-        }
 
         private static ImageDimensions imageDimensions(Run run, Image image) {
             double width = image.width();

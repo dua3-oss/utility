@@ -3,7 +3,6 @@ package com.dua3.utility.io;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Base64;
-import java.util.Objects;
 
 /**
  * An OutputStream that encodes bytes written to it into Base64 ASCII bytes and writes them to the underlying OutputStream.
@@ -13,7 +12,12 @@ public final class Base64EncodingOutputStream extends OutputStream {
     private final OutputStream out;
 
     /**
-     * Constructs a new {@code Base64EncodingOutputStream} wrapping the specified output stream using the default Base64 encoder.
+     * Constructs a new {@code Base64EncodingOutputStream} wrapping the specified output stream using the default
+     * Base64 encoder.
+     * <p>
+     * <strong>Note:</strong> The stream needs to be closed to ensure that all bytes are written! If the underlying
+     * stream should not be closed, wrap the underlying stream using {@link IoUtil#noClose(OutputStream)}. It then is
+     * your responsibility to close the underlying stream.
      *
      * @param out the underlying output stream to write Base64 encoded bytes to
      */
@@ -28,8 +32,6 @@ public final class Base64EncodingOutputStream extends OutputStream {
      * @param encoder the Base64 encoder to use
      */
     public Base64EncodingOutputStream(OutputStream out, Base64.Encoder encoder) {
-        Objects.requireNonNull(out, "out must not be null");
-        Objects.requireNonNull(encoder, "encoder must not be null");
         this.out = encoder.wrap(out);
     }
 

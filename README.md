@@ -242,6 +242,16 @@ could not be loaded.
   - when writing out images with retained data in the original format, write the retained data
   - retain image data for webp lossy when loading with `LoadOption.AUTOMATIC`
   - support data retention for AWT images
+  - add toDataUrl() and appendAsDataUrl() to write images as data URLs 
+
+- IoUtil:
+  - add noClose()
+
+- TextPane:
+  - fix: bad performance of JavaFX TextPane text selection implementation
+
+- Ohter changes
+  - markdown conversion fixes
 
 ## 26.0.1
 

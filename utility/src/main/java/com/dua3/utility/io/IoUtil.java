@@ -712,6 +712,17 @@ public final class IoUtil {
     }
 
     /**
+     * Adapts an {@link Appendable} to an {@link OutputStream} by mapping each byte to its ISO-8859-1 character.
+     * Closing or flushing the stream does not close or flush the destination, even if it is a {@link Writer}.
+     *
+     * @param app the destination for the characters
+     * @return the output stream adapter
+     */
+    public static OutputStream appendableOutputStream(Appendable app) {
+        return StreamSupplier.appendableOutputStream(app);
+    }
+
+    /**
      * Get {@link InputStream} instance that reads from a string. Characters are encoded using UTF-8.
      *
      * @param s the string to read from
@@ -1771,5 +1782,19 @@ public final class IoUtil {
         public Appendable append(char c) throws IOException {
             return this;
         }
+    }
+
+    /**
+     * Wrap an {@link OutputStream} so that it does not close when closed.
+     * @param out the {@code OutputStream} to wrap
+     * @return the wrapped {@code OutputStream}
+     */
+    public static OutputStream noClose(OutputStream out) {
+        return new FilterOutputStream(out) {
+            @Override
+            public void close() throws IOException {
+                flush();
+            }
+        };
     }
 }

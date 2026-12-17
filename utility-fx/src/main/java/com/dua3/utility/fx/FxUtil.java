@@ -449,16 +449,26 @@ public final class FxUtil {
         // rich text
         if (csq instanceof ToRichText text) {
             // RTF
-            RtfConverter.get().ifPresent(rtfConverter -> content.putRtf(rtfConverter.convert(text)));
+            try {
+                RtfConverter.get().ifPresent(rtfConverter -> content.putRtf(rtfConverter.convert(text)));
+            } catch (RuntimeException e) {
+                LOG.warn("Failed to convert text to RTF: {}", e.getMessage());
+            }
 
             // HTML
-            HtmlConverter converter = HtmlConverter.create(
-                    HtmlConverter.useCss(false),
-                    HtmlConverter.useLegacyFontTags(true),
-                    HtmlConverter.preserveExplicitForeground(),
-                    HtmlConverter.convertLineBreaksTo("<br>\n")
-            );
-            content.putHtml(converter.convert(text));
+            try {
+                HtmlConverter converter = HtmlConverter.create(
+                        HtmlConverter.useCss(false),
+                        HtmlConverter.useLegacyFontTags(true),
+                        HtmlConverter.preserveExplicitForeground(),
+                        HtmlConverter.convertLineBreaksTo("<br>\n")
+                );
+                content.putHtml(converter.convert(text));
+            } catch (RuntimeException e) {
+                LOG.warn("Failed to convert text to HTML: {}", e.getMessage());
+            }
+
+            // plain text
             content.putString(text.toRichText().toPlainText());
         } else {
             content.putString(csq.toString());

@@ -40,8 +40,10 @@ final class StreamSupplier<V> {
             def(Reader.class, StreamSupplier::readerToInputStream, StreamSupplier::outputUnsupported),
             def(Writer.class, StreamSupplier::inputUnsupported, StreamSupplier::writerToOutputStream),
             def(ReadableByteChannel.class, Channels::newInputStream, StreamSupplier::outputUnsupported),
-            def(WritableByteChannel.class, StreamSupplier::inputUnsupported, Channels::newOutputStream)
+            def(WritableByteChannel.class, StreamSupplier::inputUnsupported, Channels::newOutputStream),
+            def(Appendable.class, StreamSupplier::inputUnsupported, StreamSupplier::appendableOutputStream)
     );
+
     private final Class<V> clazz;
     private final InputStreamSupplier<V> iss;
     private final OutputStreamSupplier<V> oss;
@@ -70,6 +72,10 @@ final class StreamSupplier<V> {
 
     private static OutputStream writerToOutputStream(Writer writer) {
         return new WriterOutputStream(writer);
+    }
+
+    static OutputStream appendableOutputStream(Appendable app) {
+        return new AppendableOutputStream(app);
     }
 
     @SuppressWarnings("unchecked")

@@ -221,7 +221,8 @@ class HtmlConverterTest {
         String html = HtmlConverter.create().convert(builder.toRichText());
 
         assertTrue(html.contains("<a href='https://example.test/path?x=1&amp;y=2'>Example</a>"));
-        assertTrue(html.contains("<img src='data:image/png;base64,"));
+        var format = ImageUtil.getInstance().suggestSaveFormat(image, ImageUtil.SaveOption.LOSSLESS);
+        assertTrue(html.contains("<img src='data:" + format.mimeType() + ";base64,"));
         assertTrue(html.contains("width='2' height='1' alt=''>"));
         assertFalse(html.contains(String.valueOf(RichTextBuilderExtBase.INLINE_NODE_MARKER)));
     }

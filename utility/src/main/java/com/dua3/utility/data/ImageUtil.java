@@ -2,6 +2,7 @@ package com.dua3.utility.data;
 
 import com.dua3.utility.awt.AwtGraphics;
 import com.dua3.utility.awt.AwtImageUtil;
+import com.dua3.utility.io.IoUtil;
 import com.dua3.utility.io.Payload;
 import com.dua3.utility.spi.SpiLoader;
 import com.dua3.utility.ui.Graphics;
@@ -487,6 +488,37 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
             } else {
                 writeEncoded(toStraightAlpha(toImage(image)), out, encoder.writer(), encoder.param());
             }
+        }
+    }
+
+    /**
+     * Encodes an image as a Base64 data URL in the suggested save format.
+     *
+     * @param image the image to encode
+     * @param saveOption the requested compression
+     * @return the data URL
+     * @throws IOException if encoding fails
+     */
+    default String toDataUrl(Image image, SaveOption saveOption) throws IOException {
+        StringBuilder sb = new StringBuilder(4096);
+        appendAsDataUrl(sb, image, saveOption);
+        return sb.toString();
+    }
+
+    /**
+     * Writes the image as a data URL to the given Appendable in the suggested save format.
+     * The Appendable is not closed or flushed.
+     *
+     * @param app the Appendable to write to
+     * @param image the image to encode
+     * @param saveOption the requested compression
+     * @throws IOException if writing or encoding fails
+     */
+    default void appendAsDataUrl(Appendable app, Image image, SaveOption saveOption) throws IOException {
+        SaveFormat format = suggestSaveFormat(image, saveOption);
+        app.append("data:").append(format.mimeType()).append(";base64,");
+        try (OutputStream out = IoUtil.base64Encode(IoUtil.appendableOutputStream(app))) {
+            write(image, out, saveOption);
         }
     }
 
