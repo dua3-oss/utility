@@ -3003,12 +3003,23 @@ public class TextPane extends Control implements RichTextPane {
                 refreshIfNeeded();
             }
             var layout = Objects.requireNonNull(renderedLayout);
+            int imagePosition = -1;
             for (InlineControlPlacement placement : layout.placements()) {
                 if (placement.node() instanceof TableNode tableNode) {
                     var position = tableNode.sourcePositionForPoint(
                             point.getX() - tableNode.getLayoutX(), point.getY() - tableNode.getLayoutY());
                     if (position.isPresent()) {
                         return position.getAsInt();
+                    }
+                } else {
+                    if (placement.node() instanceof ImageView image) {
+                        // An image can extend outside its text line. Use its visible midpoint, not the hidden padding.
+                        Bounds bounds = image.getBoundsInParent();
+                        if (bounds.contains(point)) {
+                            double midpoint = bounds.getMinX() + bounds.getWidth() * 0.5;
+                            imagePosition = point.getX() < midpoint ? placement.runStart() : placement.runEnd();
+                            break;
+                        }
                     }
                 }
             }
@@ -3017,6 +3028,10 @@ public class TextPane extends Control implements RichTextPane {
                         RichTextVisualLayoutHelper.visualLinesFromFragments(layout.renderLines(), FONT_UTIL),
                         layoutTables(layout)
                 );
+            }
+            if (imagePosition >= 0) {
+                int position = layout.layoutTextData().layoutToSourcePosition(imagePosition);
+                return positionWithoutTablePlaceholders(position, selectionGeometry.tables());
             }
             List<VisualLine> lines = selectionGeometry.lines();
             if (lines.isEmpty()) {

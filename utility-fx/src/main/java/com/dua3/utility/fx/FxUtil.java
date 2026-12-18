@@ -7,8 +7,12 @@ import com.dua3.utility.math.geometry.ClosePath2f;
 import com.dua3.utility.math.geometry.Dimension2f;
 import com.dua3.utility.text.HtmlConverter;
 import com.dua3.utility.text.RichText;
+import com.dua3.utility.text.RichTextBuilderExtBase;
 import com.dua3.utility.text.RtfConverter;
+import com.dua3.utility.text.Run;
+import com.dua3.utility.text.Style;
 import com.dua3.utility.text.ToRichText;
+import com.dua3.utility.ui.InlineNode;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.BooleanExpression;
 import javafx.beans.property.Property;
@@ -47,6 +51,7 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DragEvent;
@@ -74,7 +79,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -438,7 +443,7 @@ public final class FxUtil {
     }
 
     /**
-     * Copy rich text to the clipboard.
+     * Copy rich text to the clipboard. A selection containing only one image is copied as a native image.
      *
      * @param csq the text
      */
@@ -448,9 +453,21 @@ public final class FxUtil {
 
         // rich text
         if (csq instanceof ToRichText text) {
+            RichText richText = text.toRichText();
+            String plainText = richText.toPlainText();
+            String stripped = plainText.strip();
+            if (stripped.length() == 1 && stripped.charAt(0) == RichTextBuilderExtBase.INLINE_NODE_MARKER) {
+                Run run = richText.runAt(richText.toString().indexOf(RichTextBuilderExtBase.INLINE_NODE_MARKER));
+                var image = findClipboardImage(run);
+                if (image.isPresent()) {
+                    copyToClipboard(image.get());
+                    return;
+                }
+            }
+
             // RTF
             try {
-                RtfConverter.get().ifPresent(rtfConverter -> content.putRtf(rtfConverter.convert(text)));
+                RtfConverter.get().ifPresent(rtfConverter -> content.putRtf(rtfConverter.convert(richText)));
             } catch (RuntimeException e) {
                 LOG.warn("Failed to convert text to RTF: {}", e.getMessage());
             }
@@ -463,18 +480,49 @@ public final class FxUtil {
                         HtmlConverter.preserveExplicitForeground(),
                         HtmlConverter.convertLineBreaksTo("<br>\n")
                 );
-                content.putHtml(converter.convert(text));
+                content.putHtml(converter.convert(richText));
             } catch (RuntimeException e) {
                 LOG.warn("Failed to convert text to HTML: {}", e.getMessage());
             }
 
             // plain text
-            content.putString(text.toRichText().toPlainText());
+            content.putString(plainText);
         } else {
             content.putString(csq.toString());
         }
 
         clipboard.setContent(content);
+    }
+
+    private static Optional<javafx.scene.image.Image> findClipboardImage(Run run) {
+        for (Style style : run.getStyles().reversed()) {
+            try {
+                Object value = style.get(RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE);
+                if (!(value instanceof InlineNode<?>)) {
+                    Object factory = style.get(RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE_FACTORY);
+                    if (factory instanceof Function<?, ?> function) {
+                        @SuppressWarnings("unchecked")
+                        var nodeFactory = (Function<String, ?>) function;
+                        value = nodeFactory.apply(run.toString());
+                    }
+                }
+                if (value instanceof InlineNode<?> node) {
+                    if (node.getWrapped() instanceof Image image) {
+                        return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());
+                    }
+                    if (node.getWrapped() instanceof ImageView view && view.getImage() != null) {
+                        return Optional.of(view.getImage());
+                    }
+                    if (node.getMimeType().startsWith("image/")) {
+                        Image image = InlineNode.decodeArgbImageData(node.getData());
+                        return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());
+                    }
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Failed to convert inline image for the clipboard: {}", e.getMessage());
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -538,13 +586,11 @@ public final class FxUtil {
     }
 
     /**
-     * Retrieves text content from the system clipboard. The method first attempts to fetch RTF-formatted
-     * text from the clipboard. If RTF content is available, it is converted to a RichText instance and returned.
-     * If RTF content is not present, it falls back to retrieving plain text from the clipboard,
-     * ensuring a RichText instance is returned with either the retrieved string or an empty string if no text is available.
+     * Retrieves rich text, plain text, or a native image as inline rich text from the system clipboard,
+     * in that order.
      *
      * @return an Optional containing a RichText instance with the clipboard's content,
-     *         or an Optional with an empty RichText if no text is available in the clipboard.
+     *         or an Optional with an empty RichText if no supported content is available.
      */
     public static Optional<RichText> getTextFromClipboard() {
         Clipboard clipboard = Clipboard.getSystemClipboard();
@@ -557,7 +603,19 @@ public final class FxUtil {
             }
         }
 
-        return Optional.of(RichText.valueOf(Objects.requireNonNullElse(clipboard.getString(), "")));
+        String plainText = clipboard.getString();
+        if (plainText != null) {
+            return Optional.of(RichText.valueOf(plainText));
+        }
+
+        var image = clipboard.getImage();
+        if (image != null && image.getPixelReader() != null) {
+            var wrapped = new FxWrappedImage(image);
+            var inline = new InlineNode<>(wrapped, wrapped.mimeType(), LangUtil.EMPTY_BYTE_ARRAY);
+            var style = Style.create("clipboard-image", Map.entry(RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE, inline));
+            return Optional.of(RichText.valueOf(String.valueOf(RichTextBuilderExtBase.INLINE_NODE_MARKER)).apply(style));
+        }
+        return Optional.of(RichText.valueOf(""));
     }
 
     /**
