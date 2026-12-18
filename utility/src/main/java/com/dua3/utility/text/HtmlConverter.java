@@ -563,9 +563,81 @@ public final class HtmlConverter extends TagBasedConverter<String> {
         @Override
         protected TagBasedConverterImpl<String> append(ToRichText text) {
             RichText source = text.toRichText();
+            int start = 0;
+            int position = 0;
+            RichTextList.Item item = null;
+            List<RichTextList.Item> path = List.of();
+            for (Run run : source) {
+                boolean marker = RichTextList.isMarker(run);
+                if (marker || RichTextList.hasContent(run)) {
+                    RichTextList.Item next = RichTextList.item(run).orElse(null);
+                    if (!Objects.equals(item, next) || marker) {
+                        appendListContent(source, start, position, item);
+                        List<RichTextList.Item> nextPath = next == null ? List.of() : next.path();
+                        changeListPath(path, nextPath);
+                        path = nextPath;
+                        item = next;
+                        start = marker ? position + run.length() : position;
+                    }
+                }
+                position += run.length();
+            }
+            appendListContent(source, start, source.length(), item);
+            changeListPath(path, List.of());
+            return this;
+        }
+
+        private void changeListPath(List<RichTextList.Item> current, List<RichTextList.Item> next) {
+            int shared = 0;
+            while (shared < current.size() && shared < next.size() && current.get(shared).equals(next.get(shared))) {
+                shared++;
+            }
+            boolean sameList = shared < current.size() && shared < next.size()
+                    && current.get(shared).list() == next.get(shared).list();
+            for (int i = current.size() - 1; i >= shared; i--) {
+                buffer.append("</li>");
+                if (i != shared || !sameList) {
+                    buffer.append(current.get(i).list().ordered() ? "</ol>" : "</ul>");
+                }
+            }
+            for (int i = shared; i < next.size(); i++) {
+                RichTextList.Item item = next.get(i);
+                if (i != shared || !sameList) {
+                    if (item.list().ordered()) {
+                        buffer.append("<ol");
+                        if (item.number() != 1) {
+                            buffer.append(" start='").append(item.number()).append('\'');
+                        }
+                        buffer.append('>');
+                    } else {
+                        buffer.append("<ul>");
+                    }
+                }
+                buffer.append("<li>");
+            }
+            if (shared < current.size() || shared < next.size()) {
+                startNewParagraph = false;
+            }
+        }
+
+        private void appendListContent(RichText source, int start, int end, RichTextList.@Nullable Item item) {
+            // A line ending between items is represented by the list markup.
+            if (item != null) {
+                while (end > start && (source.charAt(end - 1) == RichText.SPLIT_MARKER
+                        || source.charAt(end - 1) == '\n' || source.charAt(end - 1) == '\r')) {
+                    end--;
+                }
+            }
+            if (start < end) {
+                appendContent(source.subSequence(start, end));
+            }
+        }
+
+        private void appendContent(RichText source) {
             List<RichTextTableHelper.Table> tables = RichTextTableHelper.tablesForExport(source);
             if (tables.isEmpty()) {
-                return super.append(source);
+                super.append(source);
+                return;
             }
 
             int position = 0;
@@ -579,7 +651,6 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             if (position < source.length()) {
                 super.append(source.subSequence(position));
             }
-            return this;
         }
 
         private void appendTable(RichTextTableHelper.Table table) {

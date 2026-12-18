@@ -229,6 +229,7 @@ public record FragmentedText(
         float textHeight = 0.0f;
         float baseLine = 0.0f;
         Map<FontDef, TextMeasurer> measurerCache = new HashMap<>();
+        Map<RichTextList.Item, Float> markerWidths = new HashMap<>();
         RichText[] split = text.split(TextUtil.PATTERN_LINE_END);
         for (int i = 0; i < split.length; i++) {
             RichText line = trimLine.apply(split[i]);
@@ -237,9 +238,12 @@ public record FragmentedText(
             List<Fragment> fragments = new ArrayList<>();
             fragmentLines.add(fragments);
 
-            float xAct = 0.0f;
+            RichTextList.Item item = RichTextList.firstItem(line).orElse(null);
+            float continuationInset = item == null ? 0.0f : markerWidths.getOrDefault(item, 0.0f);
+            float lineInset = continuationInset;
+            float xAct = lineInset;
             float lineHeight = 0.0f;
-            float lineWidth = 0.0f;
+            float lineWidth = lineInset;
             float lineBaseLine = 0.0f;
             float whitespace = 0.0f;
             boolean wrapAllowed = false;
@@ -251,6 +255,11 @@ public record FragmentedText(
                         fontUtil.getTextMeasurer(fontTransform.apply(fontUtil.deriveFont(font, fd))));
                 Font f = measurer.getFont();
                 Rectangle2f tr = measurer.measureText(run.toString());
+                boolean listMarker = RichTextList.isMarker(run);
+                if (listMarker) {
+                    continuationInset += tr.width();
+                    markerWidths.put(item, continuationInset);
+                }
 
                 if (wrapAllowed && xAct + tr.width() > lineWrapWidth) {
                     if (!fragments.isEmpty() && TextUtil.isBlank(fragments.getLast().text())) {
@@ -266,22 +275,25 @@ public record FragmentedText(
                     }
                     boolean isLastLine = j == parts.size() - 1;
                     lineWidth = applyHAlign(fragments, hAlign, width, lineWidth, whitespace, isLastLine);
-                    textWidth = Math.max(textWidth, lineWidth);
+                    textWidth = Math.max(textWidth, lineInset + lineWidth);
 
                     // start new line
                     fragments = new ArrayList<>();
                     fragmentLines.add(fragments);
-                    xAct = 0.0f;
+                    lineInset = continuationInset;
+                    xAct = lineInset;
                     textHeight += lineHeight;
                     fragments.add(new Fragment(xAct, textHeight, tr.width(), tr.height(), lineBaseLine, f, run));
                     xAct += tr.width();
-                    lineWidth = tr.width();
+                    lineWidth = lineInset + tr.width();
                     whitespace = TextUtil.isBlank(run) ? tr.width() : 0.0f;
                     lineHeight = tr.height();
                     wrapAllowed = false;
                     lineBaseLine = tr.height() + tr.yMin();
                 } else {
-                    wrapAllowed = wrap;
+                    if (listMarker || continuationInset == 0.0f || tr.width() > 0.0f) {
+                        wrapAllowed = wrap && !listMarker;
+                    }
                     fragments.add(new Fragment(xAct, textHeight, tr.width(), tr.height(), lineBaseLine, f, run));
                     xAct += tr.width();
                     lineWidth += tr.width();
@@ -293,7 +305,7 @@ public record FragmentedText(
 
             boolean isLastLine = i == split.length - 1;
             lineWidth = applyHAlign(fragments, hAlign, width, lineWidth, whitespace, isLastLine);
-            textWidth = Math.max(textWidth, lineWidth);
+            textWidth = Math.max(textWidth, lineInset + lineWidth);
             textHeight += lineHeight;
             baseLine = lineBaseLine;
         }

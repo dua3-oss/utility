@@ -13,8 +13,10 @@ import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.RichTextBuilderExtBase;
 import com.dua3.utility.text.RichTextBuilderExtBase.ButtonData;
 import com.dua3.utility.text.RichTextBuilderExtBase.HyperlinkData;
+import com.dua3.utility.text.RichTextList;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
+import com.dua3.utility.text.TextUtil;
 import com.dua3.utility.text.ToRichText;
 import com.dua3.utility.ui.InlineNode;
 import com.dua3.utility.ui.RichTextTableHelper;
@@ -29,9 +31,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -54,14 +60,19 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
     private static final double DEFAULT_DESCENT_RATIO = 0.2;
     private static final int DEFAULT_TABLE_WIDTH_TWIPS = 8640;
     private static final int TABLE_HALF_CELL_GAP_TWIPS = 90;
+    private static final int LIST_HANGING_INDENT_TWIPS = 360;
+    private static final int MAX_LIST_LEVELS = 9;
     private static final Base64.Encoder STYLE_NAMES_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private final Map<String, Integer> fontIndexByName;
     private final Map<Color, Integer> colorIndexByColor;
+    private final List<ListDefinition> lists = new ArrayList<>();
+    private final Map<RichTextList.Item, ListDefinition> listByItem = new HashMap<>();
 
     private RtfWriter(RichText text) {
         LinkedHashMap<String, Integer> fonts = new LinkedHashMap<>();
         LinkedHashMap<Color, Integer> colors = new LinkedHashMap<>();
 
+        ListDefinition currentList = null;
         for (Run run : text) {
             FontDef fontDef = run.getFontDef();
 
@@ -78,10 +89,78 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
             if (backgroundColor != null) {
                 colors.computeIfAbsent(backgroundColor, key -> colors.size() + 1);
             }
+            RichTextList.Item item = RichTextList.item(run).orElse(null);
+            if (item != null && !listByItem.containsKey(item) && RichTextList.hasContent(run)) {
+                if (currentList == null || !currentList.accepts(item)) {
+                    currentList = new ListDefinition(lists.size() + 1, item);
+                    lists.add(currentList);
+                }
+                currentList.add(item, indentationTwips(run));
+                listByItem.put(item, currentList);
+            }
         }
 
         this.fontIndexByName = Map.copyOf(fonts);
         this.colorIndexByColor = Map.copyOf(colors);
+    }
+
+    private static final class ListDefinition {
+        private final int id;
+        private final RichTextList.Item first;
+        private final RichTextList root;
+        private final Map<Integer, ListLevel> levels = new HashMap<>();
+        private int deepestLevel;
+
+        private ListDefinition(int id, RichTextList.Item first) {
+            this.id = id;
+            this.first = first;
+            this.root = first.path().getFirst().list();
+        }
+
+        private boolean accepts(RichTextList.Item item) {
+            if (item.path().getFirst().list() != root) {
+                return false;
+            }
+            ListLevel level = levels.get(listLevel(item));
+            if (level == null || level.previous.list() == item.list()) {
+                return true;
+            }
+            if (level.first.list().ordered() != item.list().ordered()) {
+                return false;
+            }
+            // RTF restarts a lower level when the containing item advances.
+            return !item.list().ordered() || (item.number() == level.first.number()
+                    && !Objects.equals(level.previous.list().parent(), item.list().parent()));
+        }
+
+        private void add(RichTextList.Item item, int markerIndent) {
+            int depth = listLevel(item);
+            deepestLevel = Math.max(deepestLevel, depth);
+            ListLevel level = levels.computeIfAbsent(depth, key -> new ListLevel(item, markerIndent));
+            level.previous = item;
+            level.hangingIndent = Math.max(level.hangingIndent, item.marker().length() * 120);
+        }
+    }
+
+    private static final class ListLevel {
+        private final RichTextList.Item first;
+        private final int markerIndent;
+        private RichTextList.Item previous;
+        private int hangingIndent = LIST_HANGING_INDENT_TWIPS;
+
+        private ListLevel(RichTextList.Item first, int markerIndent) {
+            this.first = first;
+            this.previous = first;
+            this.markerIndent = markerIndent;
+        }
+
+        private int textIndent() {
+            return markerIndent + hangingIndent;
+        }
+    }
+
+    private static int listLevel(RichTextList.Item item) {
+        return Math.min(item.depth(), MAX_LIST_LEVELS) - 1;
     }
 
     /**
@@ -102,6 +181,7 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
 
     private final class RtfWriterImpl extends AttributeBasedConverterImpl<String> {
         private final StringBuilder buffer;
+        private final Set<RichTextList.Item> exportedItems = new HashSet<>();
         private boolean closed;
 
         private RtfWriterImpl() {
@@ -154,8 +234,55 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
         }
 
         private void appendRuns(RichText text) {
-            for (Run run : text) {
-                appendRun(run);
+            if (lists.isEmpty()) {
+                text.forEach(run -> appendRun(run, true));
+                return;
+            }
+            var lineEnds = TextUtil.PATTERN_LINE_END.matcher(text);
+            int start = 0;
+            while (lineEnds.find()) {
+                appendParagraph(text.subSequence(start, lineEnds.start()));
+                appendControlWord("par");
+                start = lineEnds.end();
+            }
+            if (start < text.length()) {
+                appendParagraph(text.subSequence(start));
+            }
+        }
+
+        private void appendParagraph(RichText paragraph) {
+            appendControlWord("pard");
+            RichTextList.Item item = RichTextList.firstItem(paragraph).orElse(null);
+            if (item == null) {
+                paragraph.forEach(run -> {
+                    if (!RichTextList.isMarker(run)) {
+                        appendRun(run, true);
+                    }
+                });
+                return;
+            }
+
+            ListDefinition definition = listByItem.get(item);
+            int depth = listLevel(item);
+            ListLevel level = definition.levels.get(depth);
+            int textIndent = level.textIndent();
+            if (exportedItems.add(item)) {
+                appendControlWord("ls", definition.id);
+                appendControlWord("ilvl", depth);
+                appendControlWord("fi", -level.hangingIndent);
+                appendControlWord("jclisttab");
+                appendControlWord("tx", textIndent);
+                appendControlWord("li", textIndent);
+                buffer.append("{\\listtext ");
+                appendEscapedText(buffer, item.marker());
+                buffer.append("\\tab }");
+            } else {
+                appendControlWord("li", textIndent);
+            }
+            for (Run run : paragraph) {
+                if (!RichTextList.isMarker(run)) {
+                    appendRun(run, false);
+                }
             }
         }
 
@@ -199,7 +326,7 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
                         case RIGHT -> "qr";
                     });
                     if (!cell.text().isEmpty()) {
-                        appendRuns(cell.text());
+                        cell.text().forEach(run -> appendRun(run, true));
                     }
                     appendControlWord("cell");
                 }
@@ -230,17 +357,65 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
             }
             buffer.append('}');
 
+            appendListTables();
             buffer.append("\\pard ");
         }
 
-        private void appendRun(Run run) {
+        private void appendListTables() {
+            if (lists.isEmpty()) {
+                return;
+            }
+            buffer.append("{\\*\\listtable");
+            for (ListDefinition definition : lists) {
+                List<RichTextList.Item> path = definition.first.path();
+                buffer.append("{\\list\\listtemplateid").append(definition.id);
+                if (definition.deepestLevel == 0) {
+                    buffer.append("\\listsimple1");
+                }
+                int levels = definition.deepestLevel == 0 ? 1 : MAX_LIST_LEVELS;
+                int fallbackIndent = definition.levels.get(definition.deepestLevel).markerIndent;
+                for (int i = 0; i < levels; i++) {
+                    ListLevel level = definition.levels.get(i);
+                    if (level == null) {
+                        level = new ListLevel(path.get(Math.min(i, path.size() - 1)), fallbackIndent);
+                    }
+                    appendListLevel(level, i);
+                }
+                buffer.append("{\\listname ;}\\listid").append(definition.id).append('}');
+            }
+            buffer.append("}{\\*\\listoverridetable");
+            for (ListDefinition definition : lists) {
+                buffer.append("{\\listoverride\\listid").append(definition.id)
+                        .append("\\listoverridecount0\\ls").append(definition.id).append('}');
+            }
+            buffer.append('}');
+        }
+
+        private void appendListLevel(ListLevel style, int level) {
+            RichTextList.Item item = style.first;
+            int numberFormat = item.list().ordered() ? 0 : 23;
+            buffer.append("{\\listlevel\\levelnfc").append(numberFormat)
+                    .append("\\levelnfcn").append(numberFormat)
+                    .append("\\leveljc0\\leveljcn0\\levelfollow0\\levelstartat")
+                    .append(item.list().ordered() ? item.number() : 1);
+            if (item.list().ordered()) {
+                buffer.append("{\\leveltext\\'02\\'0").append(level).append(".;}{\\levelnumbers\\'01;}");
+            } else {
+                buffer.append("{\\leveltext\\'01\\u8226 ?;}{\\levelnumbers;}");
+            }
+            buffer.append("\\fi").append(-style.hangingIndent)
+                    .append("\\li").append(style.textIndent())
+                    .append("\\jclisttab\\tx").append(style.textIndent())
+                    .append('}');
+        }
+
+        private void appendRun(Run run, boolean writeIndent) {
             buffer.append('{');
             appendStyleNameMetadata(run);
 
-            int indentationTwips = indentationTwips(run);
-            // Emit the paragraph property for every run so a following unindented
-            // paragraph resets the indentation inherited from the previous one.
-            appendControlWord("li", indentationTwips);
+            if (writeIndent) {
+                appendControlWord("li", indentationTwips(run));
+            }
 
             FontDef fontDef = run.getFontDef();
 
@@ -281,25 +456,6 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
 
             appendRunContent(run, fontDef);
             buffer.append('}');
-        }
-
-        private int indentationTwips(Run run) {
-            int directIndentation = run.getAttributes().containsKey(Style.TEXT_INDENT_LEFT)
-                    ? indentationTwips(run.getAttributes().get(Style.TEXT_INDENT_LEFT))
-                    : 0;
-            int styledIndentation = run.getStyles().stream()
-                    .filter(style -> style.containsKey(Style.TEXT_INDENT_LEFT))
-                    .map(style -> style.get(Style.TEXT_INDENT_LEFT))
-                    .mapToInt(this::indentationTwips)
-                    .max()
-                    .orElse(0);
-            return Math.max(directIndentation, styledIndentation);
-        }
-
-        private int indentationTwips(@Nullable Object value) {
-            return value instanceof Number number
-                    ? Math.max(0, MathUtil.roundToInt(number.doubleValue() * TWIPS_PER_POINT))
-                    : 0;
         }
 
         private void appendStyleNameMetadata(Run run) {
@@ -724,6 +880,22 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
             entries.sort(Map.Entry.comparingByValue());
             return entries;
         }
+    }
+
+    private static int indentationTwips(Run run) {
+        int directIndentation = indentationTwips(run.getAttributes().get(Style.TEXT_INDENT_LEFT));
+        int styledIndentation = run.getStyles().stream()
+                .map(style -> style.get(Style.TEXT_INDENT_LEFT))
+                .mapToInt(RtfWriter::indentationTwips)
+                .max()
+                .orElse(0);
+        return Math.max(directIndentation, styledIndentation);
+    }
+
+    private static int indentationTwips(@Nullable Object value) {
+        return value instanceof Number number
+                ? Math.max(0, MathUtil.roundToInt(number.doubleValue() * TWIPS_PER_POINT))
+                : 0;
     }
 
     private static void appendEscapedText(StringBuilder buffer, CharSequence text) {
