@@ -235,7 +235,7 @@ could not be loaded.
 
 ## Changes
 
-## 26.1.0 (in development)
+## 26.1.0
 
 - Graphics:
   - drawImage() accepts an additional parameter to use nearest neighbour instead of default interpolation
@@ -252,9 +252,17 @@ could not be loaded.
 
 - TextPane:
   - fix: bad performance of JavaFX TextPane text selection implementation
+  - improve hit-testing
 
 - Ohter changes
-  - markdown conversion fixes and improvements
+  - new Area2f class
+  - clipboard handling improvements
+  - markdown conversion fixes and improvements:
+    - support Tables in HTML and RTF export
+    - include images in HTML copied to clipboard
+    - fix indented lines overflowing right border
+    - improve layout of ordered and unordered lists
+    - improve export of markdown ordered and unordered lists
 
 ## 26.0.1
 
