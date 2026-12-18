@@ -212,6 +212,36 @@ public final class RichTextPaneLayoutHelper {
             ToDoubleFunction<? super I> inlineWidthFunction,
             UnaryOperator<Font> fontTransform
     ) {
+        return prepareLayout(source, font, wrapText, availableWidth, inlineLeadingWidthStyleAttribute,
+                inlineFactory, inlineWidthFunction, fontTransform, line -> 0.0);
+    }
+
+    /**
+     * Prepares a rich-text layout with a caller-supplied inset for wrapping each source line.
+     *
+     * @param <I> the type of inline objects
+     * @param source the source rich text
+     * @param font the base font
+     * @param wrapText whether text should wrap
+     * @param availableWidth the available layout width
+     * @param inlineLeadingWidthStyleAttribute style attribute used for inline leading width
+     * @param inlineFactory factory for inline objects
+     * @param inlineWidthFunction function measuring inline-object width
+     * @param fontTransform transformation applied after each run font is resolved
+     * @param lineWrapInset width reserved on each rendered line of a source line before wrapping
+     * @return the prepared layout
+     */
+    public static <I> LayoutPreparation prepareLayout(
+            RichText source,
+            Font font,
+            boolean wrapText,
+            double availableWidth,
+            String inlineLeadingWidthStyleAttribute,
+            BiFunction<? super Run, ? super Font, @Nullable I> inlineFactory,
+            ToDoubleFunction<? super I> inlineWidthFunction,
+            UnaryOperator<Font> fontTransform,
+            ToDoubleFunction<? super RichText> lineWrapInset
+    ) {
         FontUtil fontUtil = FontUtil.getInstance();
         LayoutTextData layoutTextData = createLayoutTextData(
                 source,
@@ -225,8 +255,20 @@ public final class RichTextPaneLayoutHelper {
         float width = (float) Math.max(1.0, availableWidth);
         float wrapWidth = wrapText ? width : FragmentedText.NO_WRAP;
 
-        RichText layoutText = layoutTextData.text();
-        FragmentedText renderFragments = generateFragments(createRenderedText(layoutText), fontUtil, font, width, wrapWidth, fontTransform);
+        FragmentedText renderFragments = FragmentedText.generateFragments(
+                createRenderedText(layoutTextData.text()),
+                fontUtil,
+                font,
+                width,
+                Float.MAX_VALUE,
+                Alignment.LEFT,
+                VerticalAlignment.TOP,
+                HAnchor.LEFT,
+                VAnchor.TOP,
+                wrapWidth,
+                fontTransform,
+                lineWrapInset
+        );
         float renderWidth = wrapText ? width : Math.max(width, renderFragments.actualWidth());
 
         return new LayoutPreparation(layoutTextData, renderFragments, renderWidth);
@@ -453,36 +495,4 @@ public final class RichTextPaneLayoutHelper {
         return sourceToLayout;
     }
 
-    /**
-     * Generates fragmented text based on the provided parameters and layout constraints.
-     *
-     * @param text      The rich text object containing the content to be fragmented.
-     * @param fontUtil  Utility for font-related operations and measurements.
-     * @param font      The font to be used for rendering the text.
-     * @param width     The desired width for the text layout.
-     * @param wrapWidth The width at which the text should wrap to the next line.
-     * @return A FragmentedText instance representing the processed and fragmented text.
-     */
-    private static FragmentedText generateFragments(
-            RichText text,
-            FontUtil fontUtil,
-            Font font,
-            float width,
-            float wrapWidth,
-            UnaryOperator<Font> fontTransform
-    ) {
-        return FragmentedText.generateFragments(
-                text,
-                fontUtil,
-                font,
-                width,
-                Float.MAX_VALUE,
-                Alignment.LEFT,
-                VerticalAlignment.TOP,
-                HAnchor.LEFT,
-                VAnchor.TOP,
-                wrapWidth,
-                fontTransform
-        );
-    }
 }

@@ -856,7 +856,8 @@ public class TextPane extends Control implements RichTextPane {
                     return node;
                 },
                 TextPane::measureNodeWidth,
-                resolvedFont -> resolvedFont.scaled((float) displayScale)
+                resolvedFont -> resolvedFont.scaled((float) displayScale),
+                line -> paragraphWrapInset(line, displayScale)
         );
 
         FragmentedText renderFragments = applyParagraphIndentation(prepared.renderFragments(), displayScale);
@@ -971,9 +972,19 @@ public class TextPane extends Control implements RichTextPane {
         return null;
     }
 
+    private static double paragraphWrapInset(RichText line, double scale) {
+        for (Run run : line) {
+            Number indent = runIndent(run);
+            if (indent != null) {
+                return indent.doubleValue() * scale;
+            }
+        }
+        return 0.0;
+    }
+
     private static FragmentedText applyParagraphIndentation(FragmentedText fragments, double scale) {
         List<List<FragmentedText.Fragment>> lines = new ArrayList<>();
-        float maximumIndent = 0.0f;
+        float actualWidth = 0.0f;
         List<@Nullable Number> indents = fragments.lines().stream()
                 .map(TextPane::findFragmentLineIndent)
                 .toList();
@@ -988,10 +999,13 @@ public class TextPane extends Control implements RichTextPane {
             }
             double indent = value == null ? 0.0 : value.doubleValue();
             float dx = (float) (indent * scale);
-            maximumIndent = Math.max(maximumIndent, dx);
+            if (!line.isEmpty()) {
+                FragmentedText.Fragment last = line.getLast();
+                actualWidth = Math.max(actualWidth, last.x() + last.w() + dx);
+            }
             lines.add(line.stream().map(frgmnt -> new FragmentedText.Fragment(frgmnt.x() + dx, frgmnt.y(), frgmnt.w(), frgmnt.h(), frgmnt.baseLine(), frgmnt.font(), frgmnt.text())).toList());
         }
-        return new FragmentedText(lines, fragments.width() + maximumIndent, fragments.height(), fragments.baseLine(), fragments.actualWidth() + maximumIndent, fragments.actualHeight());
+        return new FragmentedText(lines, fragments.width(), fragments.height(), fragments.baseLine(), actualWidth, fragments.actualHeight());
     }
 
     private static BlockSpacingData applyBlockVerticalSpacing(
@@ -1049,15 +1063,27 @@ public class TextPane extends Control implements RichTextPane {
 
     private static @Nullable Number findFragmentLineIndent(List<FragmentedText.Fragment> line) {
         for (FragmentedText.Fragment fragment : line) {
-            if (fragment.text() instanceof Run run && !isStructuralMarker(run)) {
-                if (run.getAttributes().get(Style.TEXT_INDENT_LEFT) instanceof Number number) {
-                    return number;
+            if (fragment.text() instanceof Run run) {
+                Number indent = runIndent(run);
+                if (indent != null) {
+                    return indent;
                 }
-                for (int i = run.getStyles().size() - 1; i >= 0; i--) {
-                    if (run.getStyles().get(i).get(Style.TEXT_INDENT_LEFT) instanceof Number number) {
-                        return number;
-                    }
-                }
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable Number runIndent(Run run) {
+        if (isStructuralMarker(run)) {
+            return null;
+        }
+        if (run.getAttributes().get(Style.TEXT_INDENT_LEFT) instanceof Number number) {
+            return number;
+        }
+        List<Style> styles = run.getStyles();
+        for (int i = styles.size() - 1; i >= 0; i--) {
+            if (styles.get(i).get(Style.TEXT_INDENT_LEFT) instanceof Number number) {
+                return number;
             }
         }
         return null;

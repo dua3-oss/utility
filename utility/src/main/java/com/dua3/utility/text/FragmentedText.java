@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
@@ -179,7 +180,42 @@ public record FragmentedText(
             VAnchor vAnchor,
             float wrapWidth,
             UnaryOperator<Font> fontTransform) {
-        boolean wrap = wrapWidth != Float.MAX_VALUE;
+        return generateFragments(text, fontUtil, font, width, height, hAlign, vAlign, hAnchor, vAnchor,
+                wrapWidth, fontTransform, line -> 0.0);
+    }
+
+    /**
+     * Lays out text with a caller-supplied inset that reduces the wrap width of each source line.
+     * The inset applies to its continuation lines as well and affects only line breaking.
+     *
+     * @param text the text
+     * @param fontUtil the utility used to resolve and measure fonts
+     * @param font the default font
+     * @param width the layout width used for horizontal alignment
+     * @param height the layout height used for vertical alignment
+     * @param hAlign horizontal alignment
+     * @param vAlign vertical alignment
+     * @param hAnchor horizontal anchor
+     * @param vAnchor vertical anchor
+     * @param wrapWidth the width at which to wrap, or {@link #NO_WRAP}
+     * @param fontTransform transformation applied to each resolved run font
+     * @param lineWrapInset width reserved on each line before wrapping
+     * @return the fragmented text
+     */
+    public static FragmentedText generateFragments(
+            RichText text,
+            FontUtil fontUtil,
+            Font font,
+            float width,
+            float height,
+            Alignment hAlign,
+            VerticalAlignment vAlign,
+            HAnchor hAnchor,
+            VAnchor vAnchor,
+            float wrapWidth,
+            UnaryOperator<Font> fontTransform,
+            ToDoubleFunction<? super RichText> lineWrapInset) {
+        boolean wrap = wrapWidth != NO_WRAP;
 
         UnaryOperator<RichText> trimLine = switch (hAlign) {
             case LEFT -> RichText::stripTrailing;
@@ -195,8 +231,8 @@ public record FragmentedText(
         Map<FontDef, TextMeasurer> measurerCache = new HashMap<>();
         RichText[] split = text.split(TextUtil.PATTERN_LINE_END);
         for (int i = 0; i < split.length; i++) {
-            RichText line = split[i];
-            line = trimLine.apply(line);
+            RichText line = trimLine.apply(split[i]);
+            float lineWrapWidth = wrap ? wrapWidth - (float) lineWrapInset.applyAsDouble(line) : NO_WRAP;
 
             List<Fragment> fragments = new ArrayList<>();
             fragmentLines.add(fragments);
@@ -216,7 +252,7 @@ public record FragmentedText(
                 Font f = measurer.getFont();
                 Rectangle2f tr = measurer.measureText(run.toString());
 
-                if (wrapAllowed && xAct + tr.width() > wrapWidth) {
+                if (wrapAllowed && xAct + tr.width() > lineWrapWidth) {
                     if (!fragments.isEmpty() && TextUtil.isBlank(fragments.getLast().text())) {
                         // remove trailing whitespace
                         Fragment removed = fragments.removeLast();
