@@ -3,6 +3,7 @@ package com.dua3.utility.text;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.data.Image;
 import com.dua3.utility.data.ImageUtil;
+import com.dua3.utility.io.IoUtil;
 import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.ui.InlineNode;
 import com.dua3.utility.ui.RichTextTableHelper;
@@ -892,7 +893,7 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             boolean isImage = image != null;
             if (isImage) {
                 try {
-                    appendImage(run, image);
+                    appendImage(run, image, inlineNode.getImageSize());
                 } catch (IOException e) {
                     throw new UncheckedIOException("error when appending image", e);
                 }
@@ -913,15 +914,28 @@ public final class HtmlConverter extends TagBasedConverter<String> {
             buffer.append("</a>");
         }
 
-        private boolean appendImage(Run run, Image image) throws IOException {
-            ImageDimensions dimensions = imageDimensions(run, image);
+        private boolean appendImage(Run run, Image image, InlineNode.@Nullable ImageSize imageSize) throws IOException {
+            ImageDimensions dimensions = imageDimensions(run, image, imageSize);
+            var imageUtil = ImageUtil.getInstance();
             buffer.append("<img src='");
-            ImageUtil.getInstance().appendAsDataUrl(buffer, image, ImageUtil.SaveOption.LOSSLESS);
+            if (imageSize == null) {
+                imageUtil.appendAsDataUrl(buffer, image, ImageUtil.SaveOption.LOSSLESS);
+            } else {
+                buffer.append("data:").append(ImageUtil.MIME_TYPE_PNG).append(";base64,");
+                try (var out = IoUtil.base64Encode(IoUtil.appendableOutputStream(buffer))) {
+                    imageUtil.writePng(image, out, imageSize.dpiX(image.width()), imageSize.dpiY(image.height()));
+                }
+            }
             buffer.append("' width='")
                     .append(dimensions.width())
                     .append("' height='")
                     .append(dimensions.height())
-                    .append("' alt=''>");
+                    .append('\'');
+            if (imageSize != null) {
+                buffer.append(" style='width: ").append(imageSize.width() * 0.75)
+                        .append("pt; height: ").append(imageSize.height() * 0.75).append("pt;'");
+            }
+            buffer.append(" alt=''>");
             return true;
         }
 
@@ -961,7 +975,11 @@ public final class HtmlConverter extends TagBasedConverter<String> {
         }
 
 
-        private static ImageDimensions imageDimensions(Run run, Image image) {
+        private static ImageDimensions imageDimensions(Run run, Image image, InlineNode.@Nullable ImageSize imageSize) {
+            if (imageSize != null) {
+                return new ImageDimensions(Math.max(1, MathUtil.roundToInt(imageSize.width())),
+                        Math.max(1, MathUtil.roundToInt(imageSize.height())));
+            }
             double width = image.width();
             double height = image.height();
             double maxWidth = findPositiveNumericStyleValue(run, RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE_MAX_WIDTH);

@@ -574,14 +574,16 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
                 return false;
             }
 
-            byte[] png = encodeImageAsPng(image);
+            var imageSize = imageData.inlineNode().getImageSize();
+            byte[] png = encodeImageAsPng(image, imageSize);
             if (png.length == 0) {
                 return false;
             }
 
             int nativeWidth = Math.max(1, image.width());
             int nativeHeight = Math.max(1, image.height());
-            PictureTarget target = computePictureTarget(nativeWidth, nativeHeight, imageData.maxWidth(), imageData.maxHeight());
+            PictureTarget target = computePictureTarget(nativeWidth, nativeHeight, imageData.maxWidth(), imageData.maxHeight(),
+                    imageSize);
             int baselineShiftHalfPoints = computeBaselineShiftHalfPoints(imageData.vAnchor(), imageData.descent(), fontDef, target.displayHeightTwips());
 
             boolean hasBaselineShift = baselineShiftHalfPoints != 0;
@@ -620,9 +622,14 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
             }
         }
 
-        private static byte[] encodeImageAsPng(Image image) {
+        private static byte[] encodeImageAsPng(Image image, InlineNode.@Nullable ImageSize imageSize) {
             try (ByteArrayOutputStream out = new ByteArrayOutputStream(1024)) {
-                ImageUtil.getInstance().write(image, out, ImageUtil.MIME_TYPE_PNG);
+                var imageUtil = ImageUtil.getInstance();
+                if (imageSize == null) {
+                    imageUtil.write(image, out, ImageUtil.MIME_TYPE_PNG);
+                } else {
+                    imageUtil.writePng(image, out, imageSize.dpiX(image.width()), imageSize.dpiY(image.height()));
+                }
                 return out.toByteArray();
             } catch (IOException | RuntimeException ex) {
                 return LangUtil.EMPTY_BYTE_ARRAY;
@@ -633,8 +640,14 @@ public final class RtfWriter extends AttributeBasedConverter<String> {
                 int nativeWidth,
                 int nativeHeight,
                 @Nullable Double maxWidth,
-                @Nullable Double maxHeight
+                @Nullable Double maxHeight,
+                InlineNode.@Nullable ImageSize imageSize
         ) {
+            if (imageSize != null) {
+                int widthTwips = Math.max(1, MathUtil.roundToInt(imageSize.width() * TWIPS_PER_PIXEL));
+                int heightTwips = Math.max(1, MathUtil.roundToInt(imageSize.height() * TWIPS_PER_PIXEL));
+                return new PictureTarget(widthTwips, heightTwips, widthTwips, heightTwips, 100, 100, false);
+            }
             double width = nativeWidth;
             double height = nativeHeight;
 

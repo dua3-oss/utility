@@ -538,7 +538,6 @@ public final class RtfReader {
             try (Payload payload = Payload.fromInputStream(new ByteArrayInputStream(imageBytes))) {
                 Image image = ImageUtil.getInstance().load(payload);
                 byte[] inlineData = InlineNode.encodeArgbImageData(image);
-                InlineNode<Image> inlineNode = new InlineNode<>(image, inlineNodeMimeType(pictureMimeType), inlineData);
 
                 if (pictureNativeWidth <= 0) {
                     pictureNativeWidth = image.width();
@@ -553,6 +552,11 @@ public final class RtfReader {
                 double heightPx = Math.max(1.0, heightTwips / TWIPS_PER_PIXEL);
                 boolean scaled = Math.abs(widthPx - image.width()) > 1.0e-6 || Math.abs(heightPx - image.height()) > 1.0e-6;
 
+                // Keep independent display dimensions when the ratio differs by more than twip rounding can explain.
+                double aspectError = Math.abs((double) widthTwips * image.height() - (double) heightTwips * image.width());
+                var size = aspectError > 0.5 * ((double) image.width() + image.height())
+                        ? new InlineNode.ImageSize(widthPx, heightPx) : null;
+                var inlineNode = new InlineNode<>(image, inlineNodeMimeType(pictureMimeType), inlineData, size);
                 VAnchor vAnchor = deriveVAnchor(style.baselineShiftHalfPoints, heightTwips, style.fontSize);
                 appendInlineNodeMarker(inlineNode, vAnchor, scaled ? widthPx : null, scaled ? heightPx : null);
             } catch (IOException | RuntimeException ex) {
@@ -738,8 +742,10 @@ public final class RtfReader {
                 char ch = text.charAt(i);
                 if (ch == ';') {
                     finalizeCurrentFontEntry();
-                } else if (ch != '\r' && ch != '\n') {
-                    currentFontName.append(ch);
+                } else {
+                    if (ch != '\r' && ch != '\n') {
+                        currentFontName.append(ch);
+                    }
                 }
             }
         }

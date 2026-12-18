@@ -18,6 +18,7 @@ public final class InlineNode<N> {
     private final N wrapped;
     private final String mimeType;
     private final byte[] data;
+    private final @Nullable ImageSize imageSize;
 
     /**
      * Create an inline node wrapper.
@@ -27,9 +28,22 @@ public final class InlineNode<N> {
      * @param data payload data
      */
     public InlineNode(N wrapped, String mimeType, byte[] data) {
+        this(wrapped, mimeType, data, null);
+    }
+
+    /**
+     * Create an inline node wrapper with optional image display dimensions.
+     *
+     * @param wrapped wrapped object
+     * @param mimeType payload MIME type
+     * @param data payload data
+     * @param imageSize display dimensions, or {@code null} to use the existing image size or layout constraints
+     */
+    public InlineNode(N wrapped, String mimeType, byte[] data, @Nullable ImageSize imageSize) {
         this.wrapped = wrapped;
         this.mimeType = mimeType;
         this.data = data.clone();
+        this.imageSize = imageSize;
     }
 
     /**
@@ -57,6 +71,50 @@ public final class InlineNode<N> {
      */
     public N getWrapped() {
         return wrapped;
+    }
+
+    /**
+     * Returns the image's explicit display dimensions, if set.
+     *
+     * @return the display dimensions, or {@code null} if unspecified
+     */
+    public @Nullable ImageSize getImageSize() {
+        return imageSize;
+    }
+
+    /**
+     * Image display dimensions in logical pixels (96 per inch), independent of bitmap resolution.
+     *
+     * @param width display width
+     * @param height display height
+     */
+    public record ImageSize(double width, double height) {
+        /** Validates the display dimensions. */
+        public ImageSize {
+            if (!Double.isFinite(width) || !Double.isFinite(height) || width <= 0 || height <= 0) {
+                throw new IllegalArgumentException("expected finite, positive image dimensions");
+            }
+        }
+
+        /**
+         * Returns the horizontal pixel density for an image displayed at this width.
+         *
+         * @param pixelWidth the source width in pixels
+         * @return horizontal pixels per inch
+         */
+        public double dpiX(int pixelWidth) {
+            return Math.min(Double.MAX_VALUE, 96.0 * pixelWidth / width);
+        }
+
+        /**
+         * Returns the vertical pixel density for an image displayed at this height.
+         *
+         * @param pixelHeight the source height in pixels
+         * @return vertical pixels per inch
+         */
+        public double dpiY(int pixelHeight) {
+            return Math.min(Double.MAX_VALUE, 96.0 * pixelHeight / height);
+        }
     }
 
     /**
@@ -122,12 +180,13 @@ public final class InlineNode<N> {
 
         return Objects.equals(wrapped, other.wrapped)
                 && Objects.equals(mimeType, other.mimeType)
+                && Objects.equals(imageSize, other.imageSize)
                 && Arrays.equals(data, other.data);
     }
 
     @Override
     public int hashCode() {
-        int result = Objects.hash(wrapped, mimeType);
+        int result = Objects.hash(wrapped, mimeType, imageSize);
         result = 31 * result + Arrays.hashCode(data);
         return result;
     }

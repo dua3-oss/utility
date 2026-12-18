@@ -11,8 +11,10 @@ import org.jspecify.annotations.Nullable;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -549,6 +551,43 @@ public interface ImageUtil<I extends Image, M extends MutableImage> {
         } finally {
             writer.dispose(); // Always clear native resources held by ImageIO
         }
+    }
+
+    /**
+     * Writes a PNG with the specified physical resolution without resampling the image.
+     *
+     * @param image the image to encode
+     * @param out the destination stream
+     * @param dpiX horizontal pixels per inch
+     * @param dpiY vertical pixels per inch
+     * @throws IOException if writing fails
+     */
+    default void writePng(Image image, OutputStream out, double dpiX, double dpiY) throws IOException {
+        var density = new IIOMetadataNode("pHYs");
+        density.setAttribute("pixelsPerUnitXAxis", pngPixelsPerMeter(dpiX));
+        density.setAttribute("pixelsPerUnitYAxis", pngPixelsPerMeter(dpiY));
+        density.setAttribute("unitSpecifier", "meter");
+
+        ImageWriter writer = getImageWriter(MIME_TYPE_PNG);
+        try (ImageOutputStream imageOut = ImageIO.createImageOutputStream(out)) {
+            BufferedImage decoded = toImage(image);
+            var param = writer.getDefaultWriteParam();
+            var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(decoded), param);
+            var tree = new IIOMetadataNode("javax_imageio_png_1.0");
+            tree.appendChild(density);
+            metadata.mergeTree(tree.getNodeName(), tree);
+            writer.setOutput(imageOut);
+            writer.write(null, new IIOImage(decoded, null, metadata), param);
+        } finally {
+            writer.dispose();
+        }
+    }
+
+    private static String pngPixelsPerMeter(double dpi) {
+        if (dpi <= 0 || !Double.isFinite(dpi)) {
+            throw new IllegalArgumentException("expected finite, positive DPI");
+        }
+        return Long.toString(Math.clamp(Math.round(dpi / 0.0254), 1, Integer.MAX_VALUE));
     }
 
     private static BufferedImage prepareForEncoding(BufferedImage image, String mimeType) {

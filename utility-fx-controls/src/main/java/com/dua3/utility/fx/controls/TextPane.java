@@ -1177,6 +1177,7 @@ public class TextPane extends Control implements RichTextPane {
     ) {
         double maxWidth = getPositiveStyleValue(style, RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE_MAX_WIDTH);
         double maxHeight = getPositiveStyleValue(style, RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE_MAX_HEIGHT);
+        InlineNode.@Nullable ImageSize imageSize = null;
 
         Object wrapped = value;
         switch (wrapped) {
@@ -1205,18 +1206,19 @@ public class TextPane extends Control implements RichTextPane {
                     return hyperlink;
                 }
                 wrapped = inlineNode.getWrapped();
+                imageSize = inlineNode.getImageSize();
             }
             case null, default -> {/* do nothing */}
         }
 
         return switch (wrapped) {
             case Node node -> {
-                applyImageViewScaling(node, maxWidth, maxHeight, displayScale);
+                applyImageViewScaling(node, imageSize, maxWidth, maxHeight, displayScale);
                 yield node;
             }
             case Image image -> {
                 ImageView imageView = new ImageView(FxImageUtil.getInstance().toImage(image).fxImage());
-                applyImageViewScaling(imageView, maxWidth, maxHeight, displayScale);
+                applyImageViewScaling(imageView, imageSize, maxWidth, maxHeight, displayScale);
                 yield imageView;
             }
             case null, default -> null;
@@ -1307,8 +1309,18 @@ public class TextPane extends Control implements RichTextPane {
         return Double.NaN;
     }
 
-    private static void applyImageViewScaling(Node node, double maxWidth, double maxHeight, double displayScale) {
+    private static void applyImageViewScaling(
+            Node node, InlineNode.@Nullable ImageSize imageSize, double maxWidth, double maxHeight, double displayScale
+    ) {
         if (!(node instanceof ImageView imageView)) {
+            return;
+        }
+
+        if (imageSize != null) {
+            imageView.setPreserveRatio(false);
+            imageView.setFitWidth(imageSize.width() * displayScale);
+            imageView.setFitHeight(imageSize.height() * displayScale);
+            imageView.setSmooth(true);
             return;
         }
 
@@ -3116,28 +3128,26 @@ public class TextPane extends Control implements RichTextPane {
 
             FontUtil fontUtil = FontUtil.getInstance();
             for (List<FragmentedText.Fragment> line : layout.renderLines()) {
-                if (line.isEmpty()) {
-                    continue;
-                }
-                double lineTop = line.getFirst().y();
-                double lineHeight = line.stream().mapToDouble(FragmentedText.Fragment::h).max().orElse(0.0);
-                for (FragmentedText.Fragment fragment : line) {
-                    if (!(fragment.text() instanceof Run run) || RichTextPaneLayoutHelper.hasInlineNode(run)) {
-                        continue;
-                    }
-                    int fragStart = run.getStart();
-                    for (var highlight : layoutRanges.tailMap(fragStart, false).values()) {
-                        IndexRange range = highlight.range();
-                        if (range.getStart() >= run.getEnd()) {
-                            break;
+                if (!line.isEmpty()) {
+                    double lineTop = line.getFirst().y();
+                    double lineHeight = line.stream().mapToDouble(FragmentedText.Fragment::h).max().orElse(0.0);
+                    for (FragmentedText.Fragment fragment : line) {
+                        if (fragment.text() instanceof Run run && !RichTextPaneLayoutHelper.hasInlineNode(run)) {
+                            int fragStart = run.getStart();
+                            for (var highlight : layoutRanges.tailMap(fragStart, false).values()) {
+                                IndexRange range = highlight.range();
+                                if (range.getStart() >= run.getEnd()) {
+                                    break;
+                                }
+                                int from = Math.max(range.getStart(), fragStart);
+                                int to = Math.min(range.getEnd(), run.getEnd());
+                                double x1 = fragment.x() + textWidth(fontUtil, run, from - fragStart, fragment.font());
+                                double x2 = fragment.x() + (to == run.getEnd()
+                                        ? fragment.w() : textWidth(fontUtil, run, to - fragStart, fragment.font()));
+                                addRangeMarker(layer, new Rectangle(Math.min(x1, x2), lineTop,
+                                        Math.max(1.0, Math.abs(x2 - x1)), lineHeight), highlight.fill());
+                            }
                         }
-                        int from = Math.max(range.getStart(), fragStart);
-                        int to = Math.min(range.getEnd(), run.getEnd());
-                        double x1 = fragment.x() + textWidth(fontUtil, run, from - fragStart, fragment.font());
-                        double x2 = fragment.x() + (to == run.getEnd()
-                                ? fragment.w() : textWidth(fontUtil, run, to - fragStart, fragment.font()));
-                        addRangeMarker(layer, new Rectangle(Math.min(x1, x2), lineTop,
-                                Math.max(1.0, Math.abs(x2 - x1)), lineHeight), highlight.fill());
                     }
                 }
             }
