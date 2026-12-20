@@ -8,8 +8,11 @@ import java.util.Map;
 
 /**
  * A common interface for different color implementations.
+ * The predefined palette creates {@link RGBColor} instances during initialization.
+ * Declare default methods in {@link ColorDefaults} so the JVM can initialize
+ * {@code RGBColor} without first initializing this interface.
  */
-public sealed interface Color permits HSLColor, HSVColor, RGBColor {
+public sealed interface Color extends ColorDefaults permits HSLColor, HSVColor, RGBColor {
     /**
      * Factor to apply when generating a brighter or darker version of a color.
      */
@@ -789,10 +792,6 @@ public sealed interface Color permits HSLColor, HSVColor, RGBColor {
         return c;
     }
 
-    private static int argb2rgba(int v) {
-        return (v << 8) + (v >>> 24);
-    }
-
     private static int rgba2argb(int v) {
         return (v << 24) + (v >>> 8);
     }
@@ -816,6 +815,7 @@ public sealed interface Color permits HSLColor, HSVColor, RGBColor {
      *
      * @return true, if the color uses the maximum alpha value
      */
+    @Override
     boolean isOpaque();
 
     /**
@@ -824,51 +824,6 @@ public sealed interface Color permits HSLColor, HSVColor, RGBColor {
      * @return true, if the color uses an alpha value of 0
      */
     boolean isTransparent();
-
-    /**
-     * Get hex-string in ARGB form for this color.
-     *
-     * @return hex-string
-     */
-    default String toArgb() {
-        return "#" + HEX_FORMAT.toHexDigits(argb());
-    }
-
-    /**
-     * Get hex-string in RGBA form for this color.
-     *
-     * @return hex-string
-     */
-    default String toRgba() {
-        return "#" + HEX_FORMAT.toHexDigits(rgba());
-    }
-
-    /**
-     * Convert this color to {@link RGBColor}.
-     *
-     * @return this color as RGBColor instance
-     */
-    default RGBColor toRGBColor() {
-        return RGBColor.valueOf(argb());
-    }
-
-    /**
-     * Convert this color to {@link HSVColor}.
-     *
-     * @return this color as RGBColor instance
-     */
-    default HSVColor toHSVColor() {
-        return HSVColor.valueOf(argb());
-    }
-
-    /**
-     * Convert this color to {@link HSVColor}.
-     *
-     * @return this color as RGBColor instance
-     */
-    default HSLColor toHSLColor() {
-        return HSLColor.valueOf(argb());
-    }
 
     /**
      * Returns a new Color instance with the specified alpha value applied.
@@ -900,69 +855,12 @@ public sealed interface Color permits HSLColor, HSVColor, RGBColor {
     Color multiplyAlpha(double alpha);
 
     /**
-     * Get CSS compatible string representation of this color.
-     * <p>
-     * Opaque colors are represented as three component hex strings, i. e. "#ff0000" for red.
-     * Colors using transparency are represented as four component hex strings in rrggbbaa format.
-     *
-     * @return this color as hex value (in rgb or rgba representation)
-     */
-    default String toCss() {
-        if (!isOpaque()) {
-            return toRgba();
-        } else {
-            return "#" + HEX_FORMAT.toHexDigits(rgba()).substring(0, 6);
-        }
-    }
-
-    /**
      * Get the color value as an integer in ARGB order.
      *
      * @return this color encoded as an integer value in ARGB order
      */
+    @Override
     int argb();
-
-    /**
-     * Get the color value as an integer in RGBA order.
-     *
-     * @return this color encoded as an integer value
-     */
-    default int rgba() {
-        return argb2rgba(argb());
-    }
-
-    /**
-     * Get the color components.
-     *
-     * @return byte array of size 4 containing this color's components in argb order
-     */
-    @SuppressWarnings("NumericCastThatLosesPrecision")
-    default byte[] toByteArray() {
-        int argb = argb();
-
-        byte a = (byte) ((argb >> RGBColor.SHIFT_A) & 0xff);
-        byte r = (byte) ((argb >> RGBColor.SHIFT_R) & 0xff);
-        byte g = (byte) ((argb >> RGBColor.SHIFT_G) & 0xff);
-        byte b = (byte) ((argb >> RGBColor.SHIFT_B) & 0xff);
-
-        return new byte[]{a, r, g, b};
-    }
-
-    /**
-     * Get the color components.
-     *
-     * @return byte array of size 3 containing this color's components in rgb order
-     */
-    @SuppressWarnings("NumericCastThatLosesPrecision")
-    default byte[] toByteArrayRGB() {
-        int argb = argb();
-
-        byte r = (byte) ((argb >> RGBColor.SHIFT_R) & 0xff);
-        byte g = (byte) ((argb >> RGBColor.SHIFT_G) & 0xff);
-        byte b = (byte) ((argb >> RGBColor.SHIFT_B) & 0xff);
-
-        return new byte[]{r, g, b};
-    }
 
     /**
      * Get a brighter color.
@@ -977,29 +875,6 @@ public sealed interface Color permits HSLColor, HSVColor, RGBColor {
      * @return a darker version of this color
      */
     Color darker();
-
-    /**
-     * Calculates the relative luminance of the color based on its RGB components.
-     * The formula used is a weighted sum of the linearized RGB components
-     * following the ITU-R BT.709 standard.
-     *
-     * @return the relative luminance of the color, a double value in the range [0..1]
-     */
-    default double luminance() {
-        RGBColor rgb = toRGBColor();
-        return 0.2126 * linear(rgb.rf()) + 0.7152 * linear(rgb.gf()) + 0.0722 * linear(rgb.bf());
-    }
-
-    /**
-     * Computes the linearized value of the input color component based on the
-     * sRGB color space transformation rules.
-     *
-     * @param c the input color component, a double value in the range [0..1]
-     * @return the linearized color component, a double value
-     */
-    private static double linear(double c) {
-        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    }
 }
 
 

@@ -7,14 +7,23 @@ package com.dua3.utility.data;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ColorTest {
+
+    @Test
+    void testPaletteInterfaceHasNoDefaultMethods() {
+        assertFalse(Arrays.stream(Color.class.getDeclaredMethods()).anyMatch(Method::isDefault),
+                "Initializing RGBColor must not trigger initialization of the palette in Color");
+    }
 
     @Test
     @SuppressWarnings("java:S9142")

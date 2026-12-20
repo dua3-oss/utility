@@ -237,6 +237,7 @@ could not be loaded.
 
 ## 26.1.1
 
+- fix deadlock during concurrent initialization of the Color and RGBColor classes
 - add localization for de_CH
 
 ## 26.1.0
