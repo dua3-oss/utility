@@ -235,6 +235,10 @@ could not be loaded.
 
 ## Changes
 
+## 26.1.1
+
+- add localization for de_CH
+
 ## 26.1.0
 
 - Graphics:
