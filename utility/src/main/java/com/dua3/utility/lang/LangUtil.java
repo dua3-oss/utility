@@ -2936,7 +2936,6 @@ public final class LangUtil {
      *         or greater than the second key
      */
     public static <T extends @Nullable Object> int compare(@Nullable Comparator<T> comparator, T a, T b) {
-        //noinspection NullableProblems
         return orNaturalOrder(comparator).compare(a, b);
     }
 

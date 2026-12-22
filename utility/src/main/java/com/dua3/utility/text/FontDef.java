@@ -730,7 +730,6 @@ public final class FontDef {
 
     @Override
     public boolean equals(@Nullable Object obj) {
-        //noinspection EqualsCalledOnEnumConstant
         return obj == this
                 || (obj instanceof FontDef other)
                 // these can safely be compared using ==

@@ -2582,7 +2582,7 @@ public class TextPane extends Control implements RichTextPane {
             }
 
             LOG.debug("""
-                            refreshIfNeeded() - 
+                            refreshIfNeeded() -
                                   dirty:                   {}
                                   widthChanged:            {}
                                   displayScaleChanged:     {}

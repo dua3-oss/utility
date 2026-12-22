@@ -6,7 +6,6 @@ import com.dua3.utility.io.Payload;
 import javafx.scene.image.PixelBuffer;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.IntBuffer;

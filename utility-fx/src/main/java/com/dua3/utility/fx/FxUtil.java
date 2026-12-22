@@ -507,15 +507,15 @@ public final class FxUtil {
                     }
                 }
                 if (value instanceof InlineNode<?> node) {
-                    if (node.getWrapped() instanceof Image image) {
-                        return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());
-                    }
-                    if (node.getWrapped() instanceof ImageView view && view.getImage() != null) {
-                        return Optional.of(view.getImage());
-                    }
-                    if (node.getMimeType().startsWith("image/")) {
-                        Image image = InlineNode.decodeArgbImageData(node.getData());
-                        return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());
+                    switch (node.getWrapped()) {
+                        case Image image -> {return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());}
+                        case ImageView view when view.getImage() != null -> {return Optional.of(view.getImage());}
+                        default -> {
+                            if (node.getMimeType().startsWith("image/")) {
+                                Image image = InlineNode.decodeArgbImageData(node.getData());
+                                return Optional.of(FxImageUtil.getInstance().toImage(image).fxImage());
+                            }
+                        }
                     }
                 }
             } catch (RuntimeException e) {

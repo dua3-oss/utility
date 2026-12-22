@@ -668,13 +668,15 @@ public class DbObjectStore implements ObjectStore {
                     connection.commit();
                 } catch (Exception e) {
                     connection.rollback();
-                    if (e instanceof IOException ioe) throw ioe;
-                    if (e instanceof SQLException sqle) throw new IOException(sqle.getMessage(), sqle);
-                    throw new IOException(e);
+                    switch (e) {
+                        case IOException ioe -> throw ioe;
+                        case SQLException sqle -> throw new IOException(sqle.getMessage(), sqle);
+                        default -> throw new IOException(e);
+                    }
                 } finally {
                     connection.setAutoCommit(origAutoCommit);
                 }
-            } catch (Exception e) {
+            } catch (RuntimeException | SQLException e) {
                 throw mapException(e);
             }
         }
@@ -916,12 +918,12 @@ public class DbObjectStore implements ObjectStore {
             }
 
             return new ByteArrayOutputStream() {
-                private boolean closed = false;
+                private boolean streamClosed = false;
 
                 @Override
                 public void close() throws IOException {
-                    if (!closed) {
-                        closed = true;
+                    if (!streamClosed) {
+                        streamClosed = true;
                         byte[] data = toByteArray();
                         DbObjectStore.this.write(path, data, option);
                     }
@@ -1335,8 +1337,10 @@ public class DbObjectStore implements ObjectStore {
                     stmtInsertFolder.setTimestamp(5, now);
                     stmtInsertFolder.executeUpdate();
                     child = new DbNode(newId, current.id(), segment, ObjectType.FOLDER, ObjectInfo.UNKNOWN_SIZE, now.toInstant(), now.toInstant());
-                } else if (child.type() != ObjectType.FOLDER) {
-                    throw new NotAFolderException("Parent path is not a folder: " + segment);
+                } else {
+                    if (child.type() != ObjectType.FOLDER) {
+                        throw new NotAFolderException("Parent path is not a folder: " + segment);
+                    }
                 }
                 current = child;
             }

@@ -285,7 +285,7 @@ public final class FileObjectStore implements ObjectStore {
 
             targetStore.assertWritable();
             Path targetPath = targetStore.resolve(target);
-            StandardCopyOption[] copyOptions = FileObjectStore.getCopyOptions(options);
+            StandardCopyOption[] copyOptions = getCopyOptions(options);
 
             createParent(targetPath);
             Files.move(sourcePath, targetPath, copyOptions);

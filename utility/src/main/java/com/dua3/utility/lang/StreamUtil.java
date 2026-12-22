@@ -201,7 +201,7 @@ public final class StreamUtil {
 
         @Override
         public int characteristics() {
-            return Spliterator.ORDERED;
+            return ORDERED;
         }
     }
 

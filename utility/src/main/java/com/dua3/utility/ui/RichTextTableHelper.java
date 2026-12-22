@@ -287,16 +287,14 @@ public final class RichTextTableHelper {
 
         for (List<FragmentedText.Fragment> line : cell.fragments()) {
             for (FragmentedText.Fragment fragment : line) {
-                if (!(fragment.text() instanceof Run run)) {
-                    continue;
+                if (fragment.text() instanceof Run run) {
+                    int runStart = sourceStart(cell.cell(), run);
+                    int runEnd = runStart + run.length();
+                    if (sourcePosition >= runStart && sourcePosition <= runEnd) {
+                        float x = fragment.x() + textWidth(fontUtil, run, sourcePosition - runStart, fragment.font());
+                        return Optional.of(new Caret(x, fragment.y(), Math.max(1.0f, fragment.h())));
+                    }
                 }
-                int runStart = sourceStart(cell.cell(), run);
-                int runEnd = runStart + run.length();
-                if (sourcePosition < runStart || sourcePosition > runEnd) {
-                    continue;
-                }
-                float x = fragment.x() + textWidth(fontUtil, run, sourcePosition - runStart, fragment.font());
-                return Optional.of(new Caret(x, fragment.y(), Math.max(1.0f, fragment.h())));
             }
         }
 
@@ -379,19 +377,18 @@ public final class RichTextTableHelper {
         List<FragmentedText.Fragment> nearestLine = null;
         float distance = Float.MAX_VALUE;
         for (List<FragmentedText.Fragment> line : cell.fragments()) {
-            if (line.isEmpty()) {
-                continue;
-            }
-            float top = line.getFirst().y();
-            float height = line.stream().map(FragmentedText.Fragment::h).max(Float::compare).orElse(0.0f);
-            if (y >= top && y <= top + height) {
-                nearestLine = line;
-                break;
-            }
-            float candidate = Math.abs(y - (top + height / 2.0f));
-            if (candidate < distance) {
-                distance = candidate;
-                nearestLine = line;
+            if (!line.isEmpty()) {
+                float top = line.getFirst().y();
+                float height = line.stream().map(FragmentedText.Fragment::h).max(Float::compare).orElse(0.0f);
+                if (y >= top && y <= top + height) {
+                    nearestLine = line;
+                    break;
+                }
+                float candidate = Math.abs(y - (top + height / 2.0f));
+                if (candidate < distance) {
+                    distance = candidate;
+                    nearestLine = line;
+                }
             }
         }
         if (nearestLine == null) {
@@ -400,17 +397,16 @@ public final class RichTextTableHelper {
         FragmentedText.Fragment nearest = nearestLine.getFirst();
         distance = Float.MAX_VALUE;
         for (FragmentedText.Fragment fragment : nearestLine) {
-            if (!(fragment.text() instanceof Run)) {
-                continue;
-            }
-            if (x >= fragment.x() && x <= fragment.x() + fragment.w()) {
-                nearest = fragment;
-                break;
-            }
-            float candidate = Math.abs(x - (fragment.x() + fragment.w() / 2.0f));
-            if (candidate < distance) {
-                distance = candidate;
-                nearest = fragment;
+            if (fragment.text() instanceof Run) {
+                if (x >= fragment.x() && x <= fragment.x() + fragment.w()) {
+                    nearest = fragment;
+                    break;
+                }
+                float candidate = Math.abs(x - (fragment.x() + fragment.w() / 2.0f));
+                if (candidate < distance) {
+                    distance = candidate;
+                    nearest = fragment;
+                }
             }
         }
         if (!(nearest.text() instanceof Run run)) {
@@ -608,21 +604,20 @@ public final class RichTextTableHelper {
                 RichText text = cell.text();
                 int segmentStart = 0;
                 for (int index = 0; index <= text.length(); index++) {
-                    if (index < text.length() && !Character.isWhitespace(text.charAt(index))) {
-                        continue;
+                    if (index >= text.length() || Character.isWhitespace(text.charAt(index))) {
+                        if (segmentStart < index) {
+                            FragmentedText segment = fragments(
+                                    text.subSequence(segmentStart, index),
+                                    fontUtil,
+                                    font,
+                                    Float.MAX_VALUE,
+                                    false,
+                                    cell.alignment()
+                            );
+                            widths[cell.column()] = Math.max(widths[cell.column()], segment.actualWidth());
+                        }
+                        segmentStart = index + 1;
                     }
-                    if (segmentStart < index) {
-                        FragmentedText segment = fragments(
-                                text.subSequence(segmentStart, index),
-                                fontUtil,
-                                font,
-                                Float.MAX_VALUE,
-                                false,
-                                cell.alignment()
-                        );
-                        widths[cell.column()] = Math.max(widths[cell.column()], segment.actualWidth());
-                    }
-                    segmentStart = index + 1;
                 }
             }
         }
@@ -907,14 +902,14 @@ public final class RichTextTableHelper {
                     return Optional.empty();
                 }
                 position = row.end;
-                if (allowClipped && row.cells.isEmpty() && completedRows.isEmpty() && row.hasRowTerminator(source, row.start)) {
-                    continue; // selection starts on a row separator, after its last cell
+                // selection starts on a row separator, after its last cell
+                if (!allowClipped || !row.cells.isEmpty() || !completedRows.isEmpty() || !row.hasRowTerminator(source, row.start)) {
+                    Optional<Row> completedRow = row.toRow(source, allowClipped && row.end == end);
+                    if (completedRow.isEmpty()) {
+                        return Optional.empty();
+                    }
+                    completedRows.add(completedRow.orElseThrow());
                 }
-                Optional<Row> completedRow = row.toRow(source, allowClipped && row.end == end);
-                if (completedRow.isEmpty()) {
-                    return Optional.empty();
-                }
-                completedRows.add(completedRow.orElseThrow());
             }
             if (completedRows.isEmpty()) {
                 return Optional.empty();
@@ -973,8 +968,7 @@ public final class RichTextTableHelper {
         }
 
         private void addCell(int column, ColumnAlignment alignment, int start, int end, @Nullable Color backgroundColor) {
-            CellAccumulator previous = cells.get(column);
-            cells.put(column, new CellAccumulator(column, previous == null ? start : previous.start(), end, alignment, backgroundColor));
+            cells.compute(column, (k, previous) -> new CellAccumulator(column, previous == null ? start : previous.start(), end, alignment, backgroundColor));
         }
 
         private Optional<Row> toRow(RichText source, boolean allowClipped) {
