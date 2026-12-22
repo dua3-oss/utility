@@ -5,6 +5,7 @@ import com.dua3.utility.fx.icons.IconView;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import org.apache.logging.log4j.LogManager;
@@ -39,7 +40,12 @@ public class IconViewSample extends Application {
     public void start(Stage primaryStage) {
         IconView iv = new IconView(FontAwesomeSolid.EXCLAMATION_TRIANGLE.getDescription(), 80, Paint.valueOf("DARKBLUE"));
 
-        StackPane root = new StackPane(iv);
+        IconView iv2 = new IconView();
+        iv2.setIconIdentifier(FontAwesomeSolid.EXCLAMATION_TRIANGLE.getDescription());
+        iv2.setIconSize(100);
+        iv2.setIconColor(Paint.valueOf("DARKRED"));
+
+        StackPane root = new StackPane(new VBox(iv, iv2));
 
         Scene scene = new Scene(root, 300, 250);
 
