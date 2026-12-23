@@ -8,13 +8,19 @@
 
 Some libraries with utility classes.
 
-| library         | description                                         | exported module          |
-|-----------------|-----------------------------------------------------|--------------------------|
-| utility         | general purpose utilities                           | com.dua3.utility         |
-| utility-db      | database utilities                                  | com.dua3.utility.db      |
-| utility-fx      | JavaFX utilities                                    | com.dua3.utility.fx      |
-| utility-samples | samples                                             | com.dua3.utility.samples |
-| utility-swing   | swing utilities                                     | com.dua3.utility.swing   |
+| library                  | description                                    | JPMS module                      |
+|--------------------------|------------------------------------------------|----------------------------------|
+| utility                  | general purpose utilities                      | com.dua3.utility                 |
+| utility-bom              | bill of materials for utility library versions | —                                |
+| utility-db               | database utilities                             | com.dua3.utility.db              |
+| utility-fx               | JavaFX utilities                               | com.dua3.utility.fx              |
+| utility-fx-controls      | custom JavaFX controls and dialog builders     | com.dua3.utility.fx.controls     |
+| utility-fx-db            | JDBC result set display in JavaFX tables       | com.dua3.utility.fx.db           |
+| utility-fx-icons         | JavaFX icon API and provider interface         | com.dua3.utility.fx.icons        |
+| utility-fx-icons-ikonli  | Ikonli icon provider for JavaFX                | com.dua3.utility.fx.icons.ikonli |
+| utility-fx-web           | JavaFX WebView and JavaScript integration      | com.dua3.utility.fx.web          |
+| utility-samples          | samples                                        | com.dua3.utility.samples         |
+| utility-swing            | swing utilities                                | com.dua3.utility.swing           |
 
 ## License
 
@@ -31,8 +37,8 @@ Source code is available at https://github.com/xzel23/utility.
 
 ## Requirements
 
-- JDK 21 or later, version 17 of the library requires JDK 17 or later (except for for JavaFX related modules that
-  already require at least Java 21).
+- JDK 21 or later; version 25 is recommended. Java 21 will be supported until the next LTS version of the JDK is
+  released (JDK 29).
 - The project uses Gradle toolchains to automatically download the required JDKs.
 - JavaFX dependencies are managed by the JavaFX plugin.
 - Building on Windows ARM is not supported because of missing support in Gradle and the toolchain resolver and JavaFX plugins.
