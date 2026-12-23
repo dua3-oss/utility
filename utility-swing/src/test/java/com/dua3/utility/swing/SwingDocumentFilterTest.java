@@ -1,5 +1,6 @@
 package com.dua3.utility.swing;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -133,12 +134,12 @@ class SwingDocumentFilterTest {
         }
 
         @Override
-        public void insertString(int offset, String string, AttributeSet attr) throws BadLocationException {
+        public void insertString(int offset, String string, @Nullable AttributeSet attr) throws BadLocationException {
             processedText = string;
         }
 
         @Override
-        public void replace(int offset, int length, String string, AttributeSet attrs) throws BadLocationException {
+        public void replace(int offset, int length, String string, @Nullable AttributeSet attrs) throws BadLocationException {
             processedText = string;
         }
 
