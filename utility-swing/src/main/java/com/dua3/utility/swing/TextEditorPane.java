@@ -444,7 +444,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * @param end end offset (exclusive)
      * @param replacement replacement text
      */
-    public void replaceText(int start, int end, @Nullable CharSequence replacement) {
+    public void replaceText(int start, int end, CharSequence replacement) {
         if (model.replaceText(start, end, replacement)) {
             onModelChanged();
         } else {
@@ -457,7 +457,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      *
      * @param value replacement text or {@code null}
      */
-    public void replaceSelection(@Nullable CharSequence value) {
+    public void replaceSelection(CharSequence value) {
         RichText replacement = toRichTextWithTypingStyles(value);
         if (model.replaceSelection(replacement)) {
             onModelChanged();
