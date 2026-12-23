@@ -85,7 +85,7 @@ public record InputResult(ButtonType result, Map<String, @Nullable Object> data)
      * @throws IllegalStateException if the value associated with the key cannot be converted to the specified type
      */
     @SuppressWarnings("ChainOfInstanceofChecks")
-    public <T extends @Nullable Object> T get(String key, Class<T> type) {
+    public <T> @Nullable T get(String key, Class<T> type) {
         Object raw = data.get(key);
         if (raw == null) {
             LOG.debug("no value for key {}", key);
