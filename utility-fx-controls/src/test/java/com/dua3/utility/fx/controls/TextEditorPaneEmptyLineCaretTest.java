@@ -19,6 +19,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Rectangle;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -603,7 +604,7 @@ class TextEditorPaneEmptyLineCaretTest extends FxTestBase {
     }
 
     private static Image createPatternImage(int width, int height) {
-        int[] colors = new int[]{Color.RED.argb(), Color.GREEN.argb(), Color.BLUE.argb(), Color.YELLOW.argb()};
+        int[] colors = {Color.RED.argb(), Color.GREEN.argb(), Color.BLUE.argb(), Color.YELLOW.argb()};
         int[] data = new int[width * height];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
@@ -671,7 +672,7 @@ class TextEditorPaneEmptyLineCaretTest extends FxTestBase {
                         + leftmostPaintedPixel + ", canvasWidth=" + width + ")");
     }
 
-    private static Canvas findCanvas(Node node) {
+    private static @Nullable Canvas findCanvas(Node node) {
         if (node instanceof Canvas canvas) {
             return canvas;
         }
