@@ -15,6 +15,8 @@ import com.dua3.utility.ui.RichTextEditorModel;
 import com.dua3.utility.ui.RichTextPaneLayoutHelper;
 import com.dua3.utility.ui.RichTextVisualLayoutHelper;
 import com.dua3.utility.ui.VisualLine;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
@@ -31,6 +33,8 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableSet;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -42,6 +46,7 @@ import javafx.scene.input.MouseEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -64,6 +69,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
     private final BooleanProperty enterKeyInsertsNewline = new SimpleBooleanProperty(this, "enterKeyInsertsNewline", true);
     private final ObjectProperty<DetachableNode.Location> toolbarLocation = new SimpleObjectProperty<>(this, "toolbarLocation", DetachableNode.Location.EMBEDDED);
     private final ObjectProperty<@Nullable Parent> toolbarApplicationParent = new SimpleObjectProperty<>(this, "toolbarApplicationParent", null);
+    private final ObservableSet<ToolbarControl> disabledToolbarControls = FXCollections.observableSet(EnumSet.noneOf(ToolbarControl.class));
     private final ReadOnlyIntegerWrapper length = new ReadOnlyIntegerWrapper(this, "length", 0);
     private final ReadOnlyObjectWrapper<RichText> selectedText = new ReadOnlyObjectWrapper<>(this, "selectedText", RichText.emptyText());
     private final ReadOnlyObjectWrapper<IndexRange> selection = new ReadOnlyObjectWrapper<>(this, "selection", new IndexRange(0, 0));
@@ -387,20 +393,22 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
                 evt.consume();
                 return true;
             }
-        } else if (evt.isControlDown() && !evt.isAltDown()) {
-            switch (code) {
-                case LEFT -> moveCaretWord(false, shift, false);
-                case RIGHT -> moveCaretWord(true, shift, platform == Platform.LINUX);
-                case UP -> moveCaretParagraph(false, shift, platform);
-                case DOWN -> moveCaretParagraph(true, shift, platform);
-                case HOME -> moveCaretDocumentBoundary(false, shift);
-                case END -> moveCaretDocumentBoundary(true, shift);
-                default -> {
-                    return false;
+        } else {
+            if (evt.isControlDown() && !evt.isAltDown()) {
+                switch (code) {
+                    case LEFT -> moveCaretWord(false, shift, false);
+                    case RIGHT -> moveCaretWord(true, shift, platform == Platform.LINUX);
+                    case UP -> moveCaretParagraph(false, shift, platform);
+                    case DOWN -> moveCaretParagraph(true, shift, platform);
+                    case HOME -> moveCaretDocumentBoundary(false, shift);
+                    case END -> moveCaretDocumentBoundary(true, shift);
+                    default -> {
+                        return false;
+                    }
                 }
+                evt.consume();
+                return true;
             }
-            evt.consume();
-            return true;
         }
 
         if (evt.isControlDown() || evt.isAltDown() || evt.isMetaDown()) {
@@ -569,6 +577,26 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
      */
     public final void setEditable(boolean value) {
         editable.set(value);
+    }
+
+    /**
+     * Enables or disables a toolbar control. All controls are enabled by default,
+     * subject to their usual availability (for example, Undo requires edit history).
+     *
+     * @param control the toolbar control to configure
+     * @param enabled whether the control may be used
+     */
+    public final void setToolbarControlEnabled(ToolbarControl control, boolean enabled) {
+        Objects.requireNonNull(control);
+        if (enabled) {
+            disabledToolbarControls.remove(control);
+        } else {
+            disabledToolbarControls.add(control);
+        }
+    }
+
+    final BooleanBinding toolbarControlDisabledBinding(ToolbarControl control) {
+        return Bindings.createBooleanBinding(() -> disabledToolbarControls.contains(control), disabledToolbarControls);
     }
 
     /**
@@ -1642,12 +1670,14 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
                     target++;
                 }
             }
-        } else if (caret > 0) {
-            if (text.charAt(caret - 1) == '\n') {
-                target--;
-            }
-            while (target > 0 && text.charAt(target - 1) != '\n') {
-                target--;
+        } else {
+            if (caret > 0) {
+                if (text.charAt(caret - 1) == '\n') {
+                    target--;
+                }
+                while (target > 0 && text.charAt(target - 1) != '\n') {
+                    target--;
+                }
             }
         }
 

@@ -25,6 +25,7 @@ import com.dua3.utility.ui.Graphics;
 import com.dua3.utility.ui.HAnchor;
 import com.dua3.utility.ui.IndexRange;
 import com.dua3.utility.ui.InlineNode;
+import com.dua3.utility.ui.RichTextEditorPane.ToolbarControl;
 import com.dua3.utility.ui.RichTextPane;
 import com.dua3.utility.ui.RichTextPaneLayoutHelper;
 import com.dua3.utility.ui.RichTextRenderer;
@@ -1848,8 +1849,21 @@ public class TextPane extends Control implements RichTextPane {
                         event.consume();
                     }
                 });
-                undoButton.disableProperty().bind(editor.undoableProperty().not());
-                redoButton.disableProperty().bind(editor.redoableProperty().not());
+                cutButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.CUT));
+                copyButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.COPY));
+                pasteButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.PASTE));
+                undoButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.UNDO).or(editor.undoableProperty().not()));
+                redoButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.REDO).or(editor.redoableProperty().not()));
+                decreaseIndentButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.DECREASE_INDENTATION));
+                increaseIndentButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.INCREASE_INDENTATION));
+                fontList.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.FONT_FAMILY));
+                sizeList.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.FONT_SIZE));
+                boldButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.BOLD));
+                italicsButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.ITALIC));
+                underlineButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.UNDERLINE));
+                strikeThroughButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.STRIKETHROUGH));
+                textColorButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.TEXT_COLOR));
+                backgroundColorPicker.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.BACKGROUND_COLOR));
 
                 ToolBarEx toolbar = Controls.toolBar()
                         .items(
@@ -1879,7 +1893,7 @@ public class TextPane extends Control implements RichTextPane {
 
                 toolbar.sceneProperty().addListener((obs, previous, scene) -> resetFloatingToolbarFocus(editor, scene));
                 toolbar.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
-                    if (event.getButton() == MouseButton.PRIMARY && isOverDisabledButton(toolbar, event)) {
+                    if (event.getButton() == MouseButton.PRIMARY && isOverDisabledToolbarControl(toolbar, event)) {
                         restoreEditorFocus(editor, toolbar);
                     }
                 });
@@ -2015,9 +2029,9 @@ public class TextPane extends Control implements RichTextPane {
                     .build();
         }
 
-        private static boolean isOverDisabledButton(ToolBarEx toolbar, MouseEvent event) {
-            // JavaFX picks the toolbar container when a disabled button is clicked.
-            return toolbar.getItems().stream().anyMatch(item -> item instanceof ButtonBase
+        private static boolean isOverDisabledToolbarControl(ToolBarEx toolbar, MouseEvent event) {
+            // JavaFX picks the toolbar container when a disabled control is clicked.
+            return toolbar.getItems().stream().anyMatch(item -> !(item instanceof Separator)
                     && item.isDisabled() && item.isVisible() && item.getScene() == toolbar.getScene()
                     && item.contains(item.sceneToLocal(event.getSceneX(), event.getSceneY())));
         }

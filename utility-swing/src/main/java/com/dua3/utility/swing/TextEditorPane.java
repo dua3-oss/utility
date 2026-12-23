@@ -54,7 +54,9 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -113,20 +115,18 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
     private int lastSelectionEnd;
 
     private final JToolBar toolbar;
+    private final Map<ToolbarControl, JComponent> toolbarControls;
+    private final EnumSet<ToolbarControl> disabledToolbarControls = EnumSet.noneOf(ToolbarControl.class);
     private final AtomicBoolean synchronizingToolbar = new AtomicBoolean(false);
     private final AtomicBoolean applyingToolbarLocation = new AtomicBoolean(false);
     private final JComboBox<String> fontList;
     private final JComboBox<Float> sizeList;
     private final JComboBox<Color> textColorList;
     private final JComboBox<Color> backgroundColorList;
-    private final JButton undoButton;
-    private final JButton redoButton;
     private final JToggleButton boldButton;
     private final JToggleButton italicButton;
     private final JToggleButton underlineButton;
     private final JToggleButton strikeButton;
-    private final JButton increaseIndentButton;
-    private final JButton decreaseIndentButton;
     private @Nullable JDialog toolbarFloatingDialog;
     private @Nullable Container toolbarApplicationParent;
     private DetachableNode.Location toolbarLocation = DetachableNode.Location.EMBEDDED;
@@ -161,18 +161,35 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         JButton cutButton = editButton("✂", this::cut);
         JButton copyButton = editButton("⧉", this::copy);
         JButton pasteButton = editButton("\uD83D\uDCCB", this::paste);
-        undoButton = editButton("⟲", this::undo);
-        redoButton = editButton("⟳", this::redo);
+        JButton undoButton = editButton("⟲", this::undo);
+        JButton redoButton = editButton("⟳", this::redo);
         boldButton = fontStyleButton("B", DEFAULT_FONT.withBold(true), this::markBold);
         italicButton = fontStyleButton("I", DEFAULT_FONT.withItalic(true), this::markItalic);
         underlineButton = fontStyleButton("U", DEFAULT_FONT.withUnderline(true), this::markUnderline);
         strikeButton = fontStyleButton("S", DEFAULT_FONT.withStrikeThrough(true), this::markStrikeThrough);
-        increaseIndentButton = editButton("⇥", this::increaseIndentation);
-        decreaseIndentButton = editButton("⇤", this::decreaseIndentation);
+        JButton increaseIndentButton = editButton("⇥", this::increaseIndentation);
+        JButton decreaseIndentButton = editButton("⇤", this::decreaseIndentation);
         fontList = new JComboBox<>(FONT_UTIL.getFamilies(FontUtil.FontTypes.ALL).toArray(String[]::new));
         sizeList = new JComboBox<>(DEFAULT_FONT_SIZES);
         textColorList = new JComboBox<>(DEFAULT_TEXT_COLORS);
         backgroundColorList = new JComboBox<>(DEFAULT_BACKGROUND_COLORS);
+        toolbarControls = Map.ofEntries(
+                Map.entry(ToolbarControl.CUT, cutButton),
+                Map.entry(ToolbarControl.COPY, copyButton),
+                Map.entry(ToolbarControl.PASTE, pasteButton),
+                Map.entry(ToolbarControl.UNDO, undoButton),
+                Map.entry(ToolbarControl.REDO, redoButton),
+                Map.entry(ToolbarControl.DECREASE_INDENTATION, decreaseIndentButton),
+                Map.entry(ToolbarControl.INCREASE_INDENTATION, increaseIndentButton),
+                Map.entry(ToolbarControl.FONT_FAMILY, fontList),
+                Map.entry(ToolbarControl.FONT_SIZE, sizeList),
+                Map.entry(ToolbarControl.BOLD, boldButton),
+                Map.entry(ToolbarControl.ITALIC, italicButton),
+                Map.entry(ToolbarControl.UNDERLINE, underlineButton),
+                Map.entry(ToolbarControl.STRIKETHROUGH, strikeButton),
+                Map.entry(ToolbarControl.TEXT_COLOR, textColorList),
+                Map.entry(ToolbarControl.BACKGROUND_COLOR, backgroundColorList)
+        );
         textColorList.setRenderer(createColorRenderer());
         backgroundColorList.setRenderer(createColorRenderer());
         configureToolbarControl(cutButton);
@@ -211,6 +228,23 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         syncToolbar();
         applyToolbarLocation();
         syncTypingStylesFromCaret();
+    }
+
+    /**
+     * Enables or disables a toolbar control. All controls are enabled by default,
+     * subject to their usual availability (for example, Undo requires edit history).
+     *
+     * @param control the toolbar control to configure
+     * @param enabled whether the control may be used
+     */
+    public final void setToolbarControlEnabled(ToolbarControl control, boolean enabled) {
+        Objects.requireNonNull(control);
+        if (enabled) {
+            disabledToolbarControls.remove(control);
+        } else {
+            disabledToolbarControls.add(control);
+        }
+        updateToolbarControlEnabled(control);
     }
 
     /**
@@ -1486,6 +1520,15 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         }
     }
 
+    private void updateToolbarControlEnabled(ToolbarControl control) {
+        boolean available = switch (control) {
+            case UNDO -> canUndo();
+            case REDO -> canRedo();
+            default -> true;
+        };
+        toolbarControls.get(control).setEnabled(available && !disabledToolbarControls.contains(control));
+    }
+
     private void syncToolbar() {
         synchronizingToolbar.set(true);
         try {
@@ -1493,8 +1536,8 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
             italicButton.setSelected(isItalic());
             underlineButton.setSelected(isUnderline());
             strikeButton.setSelected(isStrikeThrough());
-            undoButton.setEnabled(canUndo());
-            redoButton.setEnabled(canRedo());
+            updateToolbarControlEnabled(ToolbarControl.UNDO);
+            updateToolbarControlEnabled(ToolbarControl.REDO);
             fontList.setSelectedItem(getFontFamily());
             float editorFontSize = (float) getFontSize();
             ensureSortedFontSizeEntry(sizeList, editorFontSize);

@@ -8,11 +8,16 @@ import com.dua3.utility.text.FontUtil;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.Style;
 import com.dua3.utility.ui.IndexRange;
+import com.dua3.utility.ui.RichTextEditorPane.ToolbarControl;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.ObjectBinding;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.Clipboard;
+import javafx.scene.layout.StackPane;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -29,6 +34,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 class TextEditorPaneEditingBehaviorTest extends FxTestBase {
+
+    @Test
+    void toolbarControlsCanBeDisabledIndividuallyBeforeAndAfterSkinCreation() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            TextEditorPane editor = new TextEditorPane("abc");
+            editor.setToolbarControlEnabled(ToolbarControl.UNDO, false);
+            var scene = new Scene(new StackPane(editor));
+            scene.getRoot().applyCss();
+
+            var background = editor.lookupAll(".color-picker").stream()
+                    .filter(node -> "Background color".equals(node.getAccessibleText()))
+                    .map(ColorPicker.class::cast).findFirst().orElseThrow();
+            var undo = editor.lookupAll(".button").stream()
+                    .filter(Button.class::isInstance).map(Button.class::cast)
+                    .filter(button -> button.getTooltip() != null && "Undo".equals(button.getTooltip().getText()))
+                    .findFirst().orElseThrow();
+
+            assertFalse(background.isDisabled());
+            editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, false);
+            editor.appendText("d");
+            assertTrue(editor.isUndoable());
+            assertTrue(undo.isDisabled());
+            assertTrue(background.isDisabled());
+
+            editor.setToolbarControlEnabled(ToolbarControl.UNDO, true);
+            assertFalse(undo.isDisabled());
+            assertTrue(background.isDisabled());
+            editor.undo();
+            assertTrue(undo.isDisabled());
+
+            editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, true);
+            assertFalse(background.isDisabled());
+        });
+    }
 
     @Test
     @Timeout(value = 20, unit = TimeUnit.SECONDS)

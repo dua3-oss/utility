@@ -1,19 +1,25 @@
 package com.dua3.utility.swing;
 
+import com.dua3.utility.data.Color;
 import com.dua3.utility.lang.Platform;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.RichTextBuilder;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
+import com.dua3.utility.ui.RichTextEditorPane.ToolbarControl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -23,6 +29,38 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 class TextEditorPaneTest {
+
+    @Test
+    void toolbarControlsCanBeDisabledIndividually() {
+        onEdtRun(() -> {
+            TextEditorPane editor = new TextEditorPane("abc");
+            var toolbar = (JToolBar) editor.getColumnHeader().getView();
+            var background = Arrays.stream(toolbar.getComponents()).filter(JComboBox.class::isInstance)
+                    .map(component -> (JComboBox<?>) component)
+                    .filter(combo -> Color.TRANSPARENT_WHITE.equals(combo.getItemAt(0)))
+                    .findFirst().orElseThrow();
+            var undo = Arrays.stream(toolbar.getComponents()).filter(JButton.class::isInstance).map(JButton.class::cast)
+                    .filter(button -> "⟲".equals(button.getText())).findFirst().orElseThrow();
+
+            assertTrue(background.isEnabled());
+            editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, false);
+            editor.setToolbarControlEnabled(ToolbarControl.UNDO, false);
+            editor.setCaretPosition(3);
+            editor.replaceSelection("d");
+            assertTrue(editor.canUndo());
+            assertFalse(undo.isEnabled());
+            assertFalse(background.isEnabled());
+
+            editor.setToolbarControlEnabled(ToolbarControl.UNDO, true);
+            assertTrue(undo.isEnabled());
+            assertFalse(background.isEnabled());
+            editor.undo();
+            assertFalse(undo.isEnabled());
+
+            editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, true);
+            assertTrue(background.isEnabled());
+        });
+    }
 
     @Test
     void testEditorIsEditableByDefault() {
