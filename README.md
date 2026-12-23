@@ -235,11 +235,17 @@ could not be loaded.
 
 ## Changes
 
-## 26.1.1
+## 26.2.0
 
 - fix deadlock during concurrent initialization of the Color and RGBColor classes
-- add localization for de_CH
 - fix TextEditorPane toolbar issues (focus changes etc)
+- allow custumizing what features to allow in TextEditorPane toolbar
+- allow direct Canvas painting in TiledCanvas
+- enhance Cache to support identity based keys
+- add localization for de_CH
+- add @NullMarked to all package-info.java files for consistency
+- dependency updates
+- minor fixes and improvements
 
 ## 26.1.0
 
