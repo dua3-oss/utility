@@ -4,4 +4,7 @@
  * <p>These samples provide practical examples of how to use the various features and components
  * of the utility libraries in real-world applications.
  */
+@NullMarked
 package com.dua3.utility.samples;
+
+import org.jspecify.annotations.NullMarked;

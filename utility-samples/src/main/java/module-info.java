@@ -16,4 +16,5 @@ open module com.dua3.utility.samples {
     requires org.slf4j;
     requires java.logging;
     requires org.slb4j;
+    requires org.jspecify;
 }

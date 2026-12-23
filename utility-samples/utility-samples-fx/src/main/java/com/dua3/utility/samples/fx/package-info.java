@@ -4,4 +4,7 @@
  * <p>These samples provide practical examples of how to use JavaFX components and utilities
  * such as dialogs, icons, and logging panels in JavaFX applications.
  */
+@NullMarked
 package com.dua3.utility.samples.fx;
+
+import org.jspecify.annotations.NullMarked;

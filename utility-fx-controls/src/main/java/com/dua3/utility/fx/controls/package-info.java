@@ -11,4 +11,7 @@
  *   {@link com.dua3.utility.fx.controls.InputPaneBuilder} for embedding in custom dialogs or views;
  * - utility entry points collected in {@link com.dua3.utility.fx.controls.Dialogs}.
  */
+@NullMarked
 package com.dua3.utility.fx.controls;
+
+import org.jspecify.annotations.NullMarked;

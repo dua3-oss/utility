@@ -4,4 +4,7 @@
  * <p>These samples provide practical examples of how to use the graphics capabilities
  * of the utility libraries, including drawing shapes, text rendering, and applying transformations.
  */
+@NullMarked
 package com.dua3.utility.samples.graphics;
+
+import org.jspecify.annotations.NullMarked;
