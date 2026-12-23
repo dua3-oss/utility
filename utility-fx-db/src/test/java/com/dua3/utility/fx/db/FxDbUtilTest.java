@@ -122,21 +122,30 @@ class FxDbUtilTest {
                 new Class<?>[]{ResultSet.class},
                 (proxy, method, args) -> {
                     String name = method.getName();
-                    if ("toString".equals(name)) {
-                        return "MockResultSet";
+                    switch (name) {
+                        case "toString" -> {
+                            return "MockResultSet";
+                        }
+                        case "getMetaData" -> {
+                            return meta;
+                        }
+                        case "next" -> {
+                            int next = currentRow.incrementAndGet();
+                            return next < rows.size();
+                        }
+                        case "getObject" -> {
+                            if (args != null && args.length > 0) {
+                                int colIdx = ((Integer) args[0]) - 1;
+                                return rows.get(currentRow.get()).get(colIdx);
+                            } else {
+                                return "";
+                            }
+                        }
+                        default -> {
+                            //noinspection SuspiciousInvocationHandlerImplementation
+                            return "";
+                        }
                     }
-                    if ("getMetaData".equals(name)) {
-                        return meta;
-                    }
-                    if ("next".equals(name)) {
-                        int next = currentRow.incrementAndGet();
-                        return next < rows.size();
-                    }
-                    if ("getObject".equals(name) && args != null && args.length > 0) {
-                        int colIdx = ((Integer) args[0]) - 1;
-                        return rows.get(currentRow.get()).get(colIdx);
-                    }
-                    return "";
                 }
         );
 
