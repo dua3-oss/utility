@@ -4,6 +4,7 @@ import com.dua3.utility.options.ArgumentsParser;
 import com.dua3.utility.options.ArgumentsParserBuilder;
 import com.dua3.utility.options.Option;
 import com.dua3.utility.options.Repetitions;
+import org.jspecify.annotations.Nullable;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -88,8 +89,10 @@ public final class SwingTestUtil {
     /**
      * Creates a mock Window that can be used in headless testing.
      * In headless mode, returns null since no window is needed for panel testing.
+     *
+     * @return the mock window or null if headless
      */
-    public static Window createMockWindow() {
+    public static @Nullable Window createMockWindow() {
         if (GraphicsEnvironment.isHeadless()) {
             // In headless mode, return null - no window needed for panel testing
             return null;
@@ -137,7 +140,7 @@ public final class SwingTestUtil {
      * @param displayName the display name for the option
      * @return the created SimpleOption
      */
-    public static Option<Integer> createIntegerOption(ArgumentsParserBuilder builder, String name, String displayName, Integer dflt) {
+    public static Option<Integer> createIntegerOption(ArgumentsParserBuilder builder, String name, String displayName, @Nullable Integer dflt) {
         return builder.addIntegerOption(
                 displayName,
                 "Set the value of " + displayName + ".",
