@@ -13,6 +13,7 @@ import netscape.javascript.JSException;
 import netscape.javascript.JSObject;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.util.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -68,7 +69,7 @@ class WebViewsTest {
         }
 
         @Override
-        public Object getMember(String name) throws JSException {
+        public @Nullable Object getMember(String name) throws JSException {
             return members.get(name);
         }
 
