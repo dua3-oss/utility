@@ -36,6 +36,7 @@ import com.dua3.utility.ui.VisualLine;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
@@ -58,6 +59,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ColorPicker;
+import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Control;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -68,6 +70,7 @@ import javafx.scene.control.Skin;
 import javafx.scene.control.SkinBase;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -1819,15 +1822,6 @@ public class TextPane extends Control implements RichTextPane {
                 ColorPicker backgroundColorPicker = createColorPicker("Background color", Color.TRANSPARENT_WHITE);
                 StackPane textColorButton = createTextColorButton(textColorPicker);
 
-                copyButton.setFocusTraversable(false);
-                cutButton.setFocusTraversable(false);
-                pasteButton.setFocusTraversable(false);
-                undoButton.setFocusTraversable(false);
-                redoButton.setFocusTraversable(false);
-                boldButton.setFocusTraversable(false);
-                italicsButton.setFocusTraversable(false);
-                underlineButton.setFocusTraversable(false);
-                strikeThroughButton.setFocusTraversable(false);
                 fontList.setFocusTraversable(false);
                 sizeList.setFocusTraversable(false);
                 textColorPicker.setFocusTraversable(false);
@@ -1839,6 +1833,21 @@ public class TextPane extends Control implements RichTextPane {
                 underlineButton.selectedProperty().bindBidirectional(editor.underlineProperty());
                 strikeThroughButton.selectedProperty().bindBidirectional(editor.strikeThroughProperty());
                 bindFontLists(editor, fontList, sizeList, textColorPicker, backgroundColorPicker);
+                for (var picker : List.of(fontList.comboBox(), sizeList.comboBox(), textColorPicker, backgroundColorPicker)) {
+                    picker.addEventHandler(ComboBoxBase.ON_HIDDEN, event -> restoreEditorFocus(editor, picker));
+                }
+                var sizeCombo = sizeList.comboBox();
+                sizeCombo.addEventFilter(KeyEvent.KEY_RELEASED, event -> {
+                    if (event.getCode() == KeyCode.ENTER) {
+                        sizeCombo.commitValue();
+                        if (sizeCombo.isShowing()) {
+                            sizeCombo.hide();
+                        } else {
+                            restoreEditorFocus(editor, sizeCombo);
+                        }
+                        event.consume();
+                    }
+                });
                 undoButton.disableProperty().bind(editor.undoableProperty().not());
                 redoButton.disableProperty().bind(editor.redoableProperty().not());
 
@@ -1867,6 +1876,13 @@ public class TextPane extends Control implements RichTextPane {
                         .bindLocation(editor.toolbarLocationProperty())
                         .bindApplicationParent(editor.toolbarApplicationParentProperty())
                         .build();
+
+                toolbar.sceneProperty().addListener((obs, previous, scene) -> resetFloatingToolbarFocus(editor, scene));
+                toolbar.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
+                    if (event.getButton() == MouseButton.PRIMARY && isOverDisabledButton(toolbar, event)) {
+                        restoreEditorFocus(editor, toolbar);
+                    }
+                });
 
                 VBox.setVgrow(scrollPane, Priority.ALWAYS);
                 editorRoot.getChildren().setAll(toolbar, scrollPane);
@@ -1973,30 +1989,60 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private static Button createButton(String text, Node graphic, TextEditorPane editor, Consumer<TextEditorPane> action) {
-            Button button = Controls.button()
+            return Controls.button()
                     .tooltip(text)
                     .graphic(graphic)
+                    .focusTraversable(false)
                     .action(e -> {
                         action.accept(editor);
-                        editor.requestFocus();
+                        restoreEditorFocus(editor, (Node) e.getSource());
                     })
                     .build();
-            button.addEventHandler(MouseEvent.MOUSE_PRESSED, e -> editor.requestFocus());
-            return button;
         }
 
         private static ToggleButton createToggleButton(String text, Node graphic, TextEditorPane editor, BiConsumer<TextEditorPane, Boolean> action) {
             return Controls.toggleButton()
                     .tooltip(text)
                     .graphic(graphic)
+                    .focusTraversable(false)
                     .action(e -> {
                         if (!(e.getSource() instanceof ToggleButton tb)) {
                             throw new IllegalStateException("Unexpected source");
                         }
                         action.accept(editor, tb.isSelected());
-                        editor.requestFocus();
+                        restoreEditorFocus(editor, tb);
                     })
                     .build();
+        }
+
+        private static boolean isOverDisabledButton(ToolBarEx toolbar, MouseEvent event) {
+            // JavaFX picks the toolbar container when a disabled button is clicked.
+            return toolbar.getItems().stream().anyMatch(item -> item instanceof ButtonBase
+                    && item.isDisabled() && item.isVisible() && item.getScene() == toolbar.getScene()
+                    && item.contains(item.sceneToLocal(event.getSceneX(), event.getSceneY())));
+        }
+
+        private static void resetFloatingToolbarFocus(TextEditorPane editor, @Nullable Scene toolbarScene) {
+            if (toolbarScene != null && toolbarScene != editor.getScene()) {
+                // A floating window remembers its focus owner the next time it is activated.
+                toolbarScene.getRoot().requestFocus();
+            }
+        }
+
+        private static void restoreEditorFocus(TextEditorPane editor, Node source) {
+            Scene toolbarScene = source.getScene();
+            Platform.runLater(() -> {
+                Scene scene = editor.getScene();
+                var window = scene == null ? null : scene.getWindow();
+                if (!editor.isEditable() || !editor.isVisible() || window == null || !window.isShowing()) {
+                    return;
+                }
+                resetFloatingToolbarFocus(editor, toolbarScene);
+                editor.requestFocus();
+                if (!window.isFocused()) {
+                    window.requestFocus();
+                }
+            });
         }
 
         private static Node createTextStyleGraphic(String letterText, String letterStyle, boolean italic, boolean underline, boolean strikeThrough) {
@@ -2091,7 +2137,6 @@ public class TextPane extends Control implements RichTextPane {
                 if (!Objects.equals(editor.getFontFamily(), newValue)) {
                     editor.setFontFamily(newValue);
                 }
-                editor.requestFocus();
             });
 
             editor.fontSizeProperty().addListener((obs, oldValue, newValue) ->
@@ -2116,7 +2161,6 @@ public class TextPane extends Control implements RichTextPane {
                 if (Double.compare(editor.getFontSize(), size) != 0) {
                     editor.setFontSize(size);
                 }
-                editor.requestFocus();
             });
 
             editor.textColorProperty().addListener((obs, oldValue, newValue) ->
@@ -2139,7 +2183,6 @@ public class TextPane extends Control implements RichTextPane {
                 if (!Objects.equals(editor.getTextColor(), color)) {
                     editor.setTextColor(color);
                 }
-                editor.requestFocus();
             });
 
             editor.backgroundColorProperty().addListener((obs, oldValue, newValue) ->
@@ -2162,7 +2205,6 @@ public class TextPane extends Control implements RichTextPane {
                 if (!Objects.equals(editor.getBackgroundColor(), color)) {
                     editor.setBackgroundColor(color);
                 }
-                editor.requestFocus();
             });
 
             synchronizeFromEditor(synchronizing, () -> {

@@ -472,6 +472,10 @@ public class ComboBoxEx<T> extends CustomControl<HBox> {
         return comboBox.getEditor();
     }
 
+    ComboBox<@Nullable T> comboBox() {
+        return comboBox;
+    }
+
     /**
      * Returns the editor property of the combo box.
      *

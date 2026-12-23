@@ -239,6 +239,7 @@ could not be loaded.
 
 - fix deadlock during concurrent initialization of the Color and RGBColor classes
 - add localization for de_CH
+- fix TextEditorPane toolbar issues (focus changes etc)
 
 ## 26.1.0
 

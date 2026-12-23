@@ -1011,13 +1011,7 @@ public class RichTextEditorModel {
      * @return true if text changed
      */
     public boolean markBold(boolean enabled) {
-        IndexRange selection = getSelection();
-        if (selection.length() == 0) {
-            return false;
-        }
-        RichText updated = enabled ? text.apply(Style.BOLD, selection.start(), selection.end()) : text.removeStyle(Style.BOLD, selection.start(), selection.end());
-        updated = updated.removeAttribute(Style.FONT_WEIGHT, selection.start(), selection.end());
-        return applyFormattingChange(updated);
+        return markTextStyle(Style.BOLD, Style.FONT_WEIGHT, Style.FONT_WEIGHT_VALUE_NORMAL, enabled);
     }
 
     /**
@@ -1027,13 +1021,7 @@ public class RichTextEditorModel {
      * @return true if text changed
      */
     public boolean markItalic(boolean enabled) {
-        IndexRange selection = getSelection();
-        if (selection.length() == 0) {
-            return false;
-        }
-        RichText updated = enabled ? text.apply(Style.ITALIC, selection.start(), selection.end()) : text.removeStyle(Style.ITALIC, selection.start(), selection.end());
-        updated = updated.removeAttribute(Style.FONT_STYLE, selection.start(), selection.end());
-        return applyFormattingChange(updated);
+        return markTextStyle(Style.ITALIC, Style.FONT_STYLE, Style.FONT_STYLE_VALUE_NORMAL, enabled);
     }
 
     /**
@@ -1043,13 +1031,7 @@ public class RichTextEditorModel {
      * @return true if text changed
      */
     public boolean markUnderline(boolean enabled) {
-        IndexRange selection = getSelection();
-        if (selection.length() == 0) {
-            return false;
-        }
-        RichText updated = enabled ? text.apply(Style.UNDERLINE, selection.start(), selection.end()) : text.removeStyle(Style.UNDERLINE, selection.start(), selection.end());
-        updated = updated.removeAttribute(Style.TEXT_DECORATION_UNDERLINE, selection.start(), selection.end());
-        return applyFormattingChange(updated);
+        return markTextStyle(Style.UNDERLINE, Style.TEXT_DECORATION_UNDERLINE, Style.TEXT_DECORATION_UNDERLINE_VALUE_NO_LINE, enabled);
     }
 
     /**
@@ -1059,13 +1041,20 @@ public class RichTextEditorModel {
      * @return true if text changed
      */
     public boolean markStrikeThrough(boolean enabled) {
+        return markTextStyle(Style.LINE_THROUGH, Style.TEXT_DECORATION_LINE_THROUGH, Style.TEXT_DECORATION_LINE_THROUGH_VALUE_NO_LINE, enabled);
+    }
+
+    private boolean markTextStyle(Style style, String attribute, Object disabledValue, boolean enabled) {
         IndexRange selection = getSelection();
         if (selection.length() == 0) {
             return false;
         }
-        RichText updated = enabled ? text.apply(Style.LINE_THROUGH, selection.start(), selection.end()) : text.removeStyle(Style.LINE_THROUGH, selection.start(), selection.end());
-        updated = updated.removeAttribute(Style.TEXT_DECORATION_LINE_THROUGH, selection.start(), selection.end());
-        return applyFormattingChange(updated);
+        int start = selection.start();
+        int end = selection.end();
+        RichText updated = enabled ? text.apply(style, start, end) : text.removeStyle(style, start, end);
+        // The run's font style may already specify this attribute.
+        Object value = enabled ? Objects.requireNonNull(style.get(attribute)) : disabledValue;
+        return applyFormattingChange(updated.apply(Map.of(attribute, value), start, end));
     }
 
     /**
@@ -1481,8 +1470,10 @@ public class RichTextEditorModel {
                 text = setParagraphIndentation(text, nextParagraphStart, inheritedIndent);
             } else if (removed.toString().indexOf('\n') >= 0) {
                 text = setParagraphIndentation(text, s, inheritedIndent);
-            } else if (inheritedIndent != null) {
-                text = setParagraphIndentation(text, s, inheritedIndent);
+            } else {
+                if (inheritedIndent != null) {
+                    text = setParagraphIndentation(text, s, inheritedIndent);
+                }
             }
         }
         invalidateVisualLineCache();

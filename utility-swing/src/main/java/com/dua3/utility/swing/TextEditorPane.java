@@ -6,8 +6,10 @@ import com.dua3.utility.data.Color;
 import com.dua3.utility.lang.LangUtil;
 import com.dua3.utility.lang.Platform;
 import com.dua3.utility.math.MathUtil;
+import com.dua3.utility.text.FontDef;
 import com.dua3.utility.text.FontUtil;
 import com.dua3.utility.text.RichText;
+import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
 import com.dua3.utility.ui.DetachableNode;
 import com.dua3.utility.ui.RichTextEditorPane;
@@ -31,6 +33,8 @@ import javax.swing.JToolBar;
 import javax.swing.Timer;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.BorderLayout;
@@ -54,6 +58,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 
 /**
  * Swing rich-text editor pane backed by a shared {@link com.dua3.utility.ui.RichTextEditorModel}.
@@ -181,11 +186,6 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         configureToolbarControl(strikeButton);
         configureToolbarControl(increaseIndentButton);
         configureToolbarControl(decreaseIndentButton);
-        configureToolbarControl(fontList);
-        configureToolbarControl(sizeList);
-        configureToolbarControl(textColorList);
-        configureToolbarControl(backgroundColorList);
-
         toolbar.add(cutButton);
         toolbar.add(copyButton);
         toolbar.add(pasteButton);
@@ -323,8 +323,10 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         if (value && editable) {
             caretVisible.set(true);
             restartCaretBlink();
-        } else if (!value) {
-            stopCaretBlink();
+        } else {
+            if (!value) {
+                stopCaretBlink();
+            }
         }
     }
 
@@ -466,7 +468,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * Toggles bold style.
      */
     public void markBold() {
-        markBold(model.getSelection().length() == 0 ? !typingBold : !model.isSelectionStyled(Style.BOLD));
+        markBold(!isBold());
     }
 
     /**
@@ -487,7 +489,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * Toggles italic style.
      */
     public void markItalic() {
-        markItalic(model.getSelection().length() == 0 ? !typingItalic : !model.isSelectionStyled(Style.ITALIC));
+        markItalic(!isItalic());
     }
 
     /**
@@ -508,7 +510,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * Toggles underline style.
      */
     public void markUnderline() {
-        markUnderline(model.getSelection().length() == 0 ? !typingUnderline : !model.isSelectionStyled(Style.UNDERLINE));
+        markUnderline(!isUnderline());
     }
 
     /**
@@ -529,7 +531,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * Toggles strike-through style.
      */
     public void markStrikeThrough() {
-        markStrikeThrough(model.getSelection().length() == 0 ? !typingStrikeThrough : !model.isSelectionStyled(Style.LINE_THROUGH));
+        markStrikeThrough(!isStrikeThrough());
     }
 
     /**
@@ -538,7 +540,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * @return true if bold is active
      */
     public boolean isBold() {
-        return model.getSelection().length() == 0 ? typingBold : model.isSelectionStyled(Style.BOLD);
+        return model.getSelection().length() == 0 ? typingBold : isSelectionFormatted(FontDef::getBold);
     }
 
     /**
@@ -547,7 +549,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * @return true if italic is active
      */
     public boolean isItalic() {
-        return model.getSelection().length() == 0 ? typingItalic : model.isSelectionStyled(Style.ITALIC);
+        return model.getSelection().length() == 0 ? typingItalic : isSelectionFormatted(FontDef::getItalic);
     }
 
     /**
@@ -556,7 +558,7 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * @return true if underline is active
      */
     public boolean isUnderline() {
-        return model.getSelection().length() == 0 ? typingUnderline : model.isSelectionStyled(Style.UNDERLINE);
+        return model.getSelection().length() == 0 ? typingUnderline : isSelectionFormatted(FontDef::getUnderline);
     }
 
     /**
@@ -565,7 +567,17 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
      * @return true if strike-through is active
      */
     public boolean isStrikeThrough() {
-        return model.getSelection().length() == 0 ? typingStrikeThrough : model.isSelectionStyled(Style.LINE_THROUGH);
+        return model.getSelection().length() == 0 ? typingStrikeThrough : isSelectionFormatted(FontDef::getStrikeThrough);
+    }
+
+    private boolean isSelectionFormatted(Function<FontDef, @Nullable Boolean> flag) {
+        boolean inherited = Boolean.TRUE.equals(flag.apply(getTextFont().toFontDef()));
+        for (Run run : model.getSelectedText()) {
+            if (!Objects.requireNonNullElse(flag.apply(run.getFontDef()), inherited)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1114,20 +1126,22 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
                 event.consume();
                 return true;
             }
-        } else if (event.isControlDown() && !event.isAltDown()) {
-            switch (keyCode) {
-                case KeyEvent.VK_LEFT -> moveCaretWord(false, shift, false);
-                case KeyEvent.VK_RIGHT -> moveCaretWord(true, shift, platform == Platform.LINUX);
-                case KeyEvent.VK_UP -> moveCaretParagraph(false, shift, platform);
-                case KeyEvent.VK_DOWN -> moveCaretParagraph(true, shift, platform);
-                case KeyEvent.VK_HOME -> moveCaretDocumentBoundary(false, shift);
-                case KeyEvent.VK_END -> moveCaretDocumentBoundary(true, shift);
-                default -> {
-                    return false;
+        } else {
+            if (event.isControlDown() && !event.isAltDown()) {
+                switch (keyCode) {
+                    case KeyEvent.VK_LEFT -> moveCaretWord(false, shift, false);
+                    case KeyEvent.VK_RIGHT -> moveCaretWord(true, shift, platform == Platform.LINUX);
+                    case KeyEvent.VK_UP -> moveCaretParagraph(false, shift, platform);
+                    case KeyEvent.VK_DOWN -> moveCaretParagraph(true, shift, platform);
+                    case KeyEvent.VK_HOME -> moveCaretDocumentBoundary(false, shift);
+                    case KeyEvent.VK_END -> moveCaretDocumentBoundary(true, shift);
+                    default -> {
+                        return false;
+                    }
                 }
+                event.consume();
+                return true;
             }
-            event.consume();
-            return true;
         }
 
         if (event.isControlDown() || event.isAltDown() || event.isMetaDown()) {
@@ -1217,12 +1231,14 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
                     target++;
                 }
             }
-        } else if (caret > 0) {
-            if (text.charAt(caret - 1) == '\n') {
-                target--;
-            }
-            while (target > 0 && text.charAt(target - 1) != '\n') {
-                target--;
+        } else {
+            if (caret > 0) {
+                if (text.charAt(caret - 1) == '\n') {
+                    target--;
+                }
+                while (target > 0 && text.charAt(target - 1) != '\n') {
+                    target--;
+                }
             }
         }
 
@@ -1404,12 +1420,30 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         addPropertyChangeListener("selectionStart", syncOnEditorChange);
         addPropertyChangeListener("selectionEnd", syncOnEditorChange);
 
+        for (var combo : List.of(fontList, sizeList, textColorList, backgroundColorList)) {
+            combo.addPopupMenuListener(new PopupMenuListener() {
+                @Override
+                public void popupMenuWillBecomeVisible(PopupMenuEvent event) {
+                    // The combo box handles keyboard focus while its popup is open.
+                }
+
+                @Override
+                public void popupMenuWillBecomeInvisible(PopupMenuEvent event) {
+                    SwingUtilities.invokeLater(TextEditorPane.this::focusTextComponent);
+                }
+
+                @Override
+                public void popupMenuCanceled(PopupMenuEvent event) {
+                    // The popup's invisible event restores focus.
+                }
+            });
+        }
+
         fontList.addActionListener(e -> {
             if (synchronizingToolbar.get()) {
                 return;
             }
             setFontFamily((String) fontList.getSelectedItem());
-            focusTextComponent();
             syncToolbar();
         });
         sizeList.addActionListener(e -> {
@@ -1420,7 +1454,6 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
             if (size != null) {
                 setFontSize(size);
             }
-            focusTextComponent();
             syncToolbar();
         });
         textColorList.addActionListener(e -> {
@@ -1428,7 +1461,6 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
                 return;
             }
             setTextColor((Color) textColorList.getSelectedItem());
-            focusTextComponent();
             syncToolbar();
         });
         backgroundColorList.addActionListener(e -> {
@@ -1436,13 +1468,22 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
                 return;
             }
             setBackgroundColor((Color) backgroundColorList.getSelectedItem());
-            focusTextComponent();
             syncToolbar();
         });
     }
 
     private void focusTextComponent() {
-        getTextComponent().requestFocusInWindow();
+        if (!isEditable() || !isShowing()) {
+            return;
+        }
+        Window window = SwingUtilities.getWindowAncestor(this);
+        if (window != null && !window.isFocused()) {
+            window.toFront();
+            window.requestFocus();
+        }
+        if (!getTextComponent().requestFocusInWindow()) {
+            getTextComponent().requestFocus();
+        }
     }
 
     private void syncToolbar() {
@@ -1587,7 +1628,6 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
             toolbarFloatingDialog = new JDialog(SwingUtilities.getWindowAncestor(this));
             toolbarFloatingDialog.setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
             toolbarFloatingDialog.setAutoRequestFocus(false);
-            toolbarFloatingDialog.setFocusableWindowState(false);
             toolbarFloatingDialog.getContentPane().setLayout(new java.awt.BorderLayout());
         }
 
@@ -1623,23 +1663,29 @@ public class TextEditorPane extends TextPane implements RichTextEditorPane {
         oldFloatingHost.dispose();
     }
 
-    private static JButton editButton(String text, Runnable action) {
+    private JButton editButton(String text, Runnable action) {
         JButton button = new JButton(text);
         button.setPreferredSize(SYMBOL_BUTTON_SIZE);
         button.setMinimumSize(SYMBOL_BUTTON_SIZE);
         button.setMaximumSize(SYMBOL_BUTTON_SIZE);
         button.setMargin(new Insets(0, 0, 0, 0));
-        button.addActionListener(evt -> action.run());
+        button.addActionListener(evt -> {
+            action.run();
+            SwingUtilities.invokeLater(this::focusTextComponent);
+        });
         return button;
     }
 
-    private static JToggleButton fontStyleButton(String text, com.dua3.utility.text.Font font, java.util.function.Consumer<Boolean> action) {
+    private JToggleButton fontStyleButton(String text, com.dua3.utility.text.Font font, java.util.function.Consumer<Boolean> action) {
         JToggleButton button = new JToggleButton(text);
         button.setFont(FONT_UTIL.convert(font));
         button.setPreferredSize(SYMBOL_BUTTON_SIZE);
         button.setMinimumSize(SYMBOL_BUTTON_SIZE);
         button.setMaximumSize(SYMBOL_BUTTON_SIZE);
-        button.addActionListener(evt -> action.accept(button.isSelected()));
+        button.addActionListener(evt -> {
+            action.accept(button.isSelected());
+            SwingUtilities.invokeLater(this::focusTextComponent);
+        });
         return button;
     }
 
