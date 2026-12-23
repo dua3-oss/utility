@@ -6,6 +6,7 @@ import javafx.collections.ObservableList;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -176,7 +177,7 @@ class FxDbUtilTest {
         }
     }
 
-    private static void callUpdateItem(TableCell<ObservableList<Object>, Object> cell, Object item, boolean empty) throws Exception {
+    private static void callUpdateItem(TableCell<ObservableList<Object>, Object> cell, @Nullable Object item, boolean empty) throws Exception {
         Method method = cell.getClass().getDeclaredMethod("updateItem", Object.class, boolean.class);
         method.setAccessible(true);
         method.invoke(cell, item, empty);
