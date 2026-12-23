@@ -31,8 +31,8 @@ import java.util.function.BiConsumer;
  * displayed while limiting texture allocation to the visible area.
  * <p>
  * Painting is delegated to a caller-supplied painter. For each visible tile,
- * the painter receives a graphics context wrapper and the tile bounds in the
- * coordinate space of this tiled canvas. Tile bounds may include a small gutter
+ * the painter receives graphics and the tile bounds in the coordinate space of
+ * this tiled canvas. Tile bounds may include a small gutter
  * around the visible portion to reduce filtering artifacts and prevent seams
  * between adjacent tiles.
  * <p>
@@ -49,7 +49,7 @@ public final class TiledCanvas extends Region {
 
     private Map<TileKey, Canvas> tiles = Map.of();
     private Rectangle2D viewport = Rectangle2D.EMPTY;
-    private @Nullable BiConsumer<Graphics, Rectangle2D> painter;
+    private @Nullable BiConsumer<Canvas, Rectangle2D> painter;
     private boolean dirty;
     private final ObservableValue<Point2D> renderScale = sceneProperty().flatMap(Scene::windowProperty)
             .flatMap(window -> Bindings.createObjectBinding(
@@ -75,6 +75,24 @@ public final class TiledCanvas extends Region {
      * @param painter receives the graphics and the tile bounds in canvas coordinates
      */
     public void setPainter(BiConsumer<Graphics, Rectangle2D> painter) {
+        setCanvasPainter((tile, bounds) -> {
+            try (Graphics graphics = new FxGraphics(tile)) {
+                painter.accept(graphics, bounds);
+            } finally {
+                // FxGraphics saves its initial state, but does not restore it on close.
+                tile.getGraphicsContext2D().restore();
+            }
+        });
+    }
+
+    /**
+     * Sets the painter used by callers that need to work directly with a tile's canvas.
+     * The graphics context is translated to this tiled canvas's coordinates before the call.
+     * The painter must balance any saves it makes on the graphics context.
+     *
+     * @param painter receives the tile canvas and its bounds in the tiled canvas coordinates
+     */
+    public void setCanvasPainter(BiConsumer<Canvas, Rectangle2D> painter) {
         this.painter = painter;
         dirty = true;
     }
@@ -129,8 +147,10 @@ public final class TiledCanvas extends Region {
                     tile = new Canvas(paintBounds.getWidth(), paintBounds.getHeight());
                     tile.relocate(minX, minY);
                     paintTile(tile, paintBounds, draw);
-                } else if (dirty) {
-                    paintTile(tile, paintBounds, draw);
+                } else {
+                    if (dirty) {
+                        paintTile(tile, paintBounds, draw);
+                    }
                 }
                 double dx = Math.min(insetX, width / 4);
                 double dy = Math.min(insetY, height / 4);
@@ -250,18 +270,16 @@ public final class TiledCanvas extends Region {
      *
      * @param tile the canvas tile to clear and repaint
      * @param bounds the tile bounds in canvas coordinates
-     * @param draw the drawing callback that receives a graphics wrapper and the tile bounds
+     * @param draw the drawing callback that receives the tile and its bounds
      */
-    private static void paintTile(Canvas tile, Rectangle2D bounds, BiConsumer<Graphics, Rectangle2D> draw) {
+    private static void paintTile(Canvas tile, Rectangle2D bounds, BiConsumer<Canvas, Rectangle2D> draw) {
         GraphicsContext context = tile.getGraphicsContext2D();
         context.clearRect(0.0, 0.0, tile.getWidth(), tile.getHeight());
         context.save();
         context.translate(-bounds.getMinX(), -bounds.getMinY());
-        try (Graphics graphics = new FxGraphics(tile)) {
-            draw.accept(graphics, bounds);
+        try {
+            draw.accept(tile, bounds);
         } finally {
-            // FxGraphics saves its initial state, but does not restore it on close.
-            context.restore();
             context.restore();
         }
     }
