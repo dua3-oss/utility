@@ -6,11 +6,10 @@ dependencies {
     implementation(project(":utility-fx-icons"))
 
     implementation(platform(libs.ikonli.bom))
-    implementation(libs.ikonli.feather)
+    implementation(libs.ikonli.materialdesign2)
 
     // Add dependency on javaTestUtil for tests
     testImplementation(project(path = ":utility", configuration = "javaTestUtil"))
-    testImplementation(libs.ikonli.fontawesome6)
     testRuntimeOnly(project(":utility-fx-icons-ikonli"))
     testRuntimeOnly(libs.slb4j)
 }

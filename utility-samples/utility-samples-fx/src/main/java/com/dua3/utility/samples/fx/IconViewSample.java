@@ -10,7 +10,7 @@ import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 
 /**
  * The IconViewSample class is a JavaFX application that displays an icon from the icon provider.
@@ -38,10 +38,10 @@ public class IconViewSample extends Application {
 
     @Override
     public void start(Stage primaryStage) {
-        IconView iv = new IconView(FontAwesomeSolid.EXCLAMATION_TRIANGLE.getDescription(), 80, Paint.valueOf("DARKBLUE"));
+        IconView iv = new IconView(MaterialDesignA.ALERT_OUTLINE.getDescription(), 80, Paint.valueOf("DARKBLUE"));
 
         IconView iv2 = new IconView();
-        iv2.setIconIdentifier(FontAwesomeSolid.EXCLAMATION_TRIANGLE.getDescription());
+        iv2.setIconIdentifier(MaterialDesignA.ALERT_OUTLINE.getDescription());
         iv2.setIconSize(100);
         iv2.setIconColor(Paint.valueOf("DARKRED"));
 

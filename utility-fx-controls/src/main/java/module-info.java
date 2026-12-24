@@ -35,7 +35,7 @@ open module com.dua3.utility.fx.controls {
     requires javafx.base;
     requires javafx.controls;
     requires javafx.graphics;
-    requires org.kordamp.ikonli.feather;
+    requires org.kordamp.ikonli.materialdesign2;
 
     requires static java.desktop;
 }

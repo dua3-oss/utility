@@ -7,7 +7,6 @@ import com.dua3.utility.fx.FxGraphics;
 import com.dua3.utility.fx.FxImageUtil;
 import com.dua3.utility.fx.FxUtil;
 import com.dua3.utility.lang.LangUtil;
-import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.math.geometry.Dimension2f;
 import com.dua3.utility.math.geometry.Vector2f;
 import com.dua3.utility.text.Alignment;
@@ -63,13 +62,13 @@ import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Control;
 import javafx.scene.control.Hyperlink;
-import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Skin;
 import javafx.scene.control.SkinBase;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -78,17 +77,18 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.transform.Shear;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
-import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignU;
 
 import java.awt.Desktop;
 import java.io.IOException;
@@ -1772,19 +1772,19 @@ public class TextPane extends Control implements RichTextPane {
             editorRoot.setMinSize(0.0, 0.0);
 
             if (editor != null) {
-                Button copyButton = createButton("Copy", Controls.graphic(Feather.COPY.getDescription()), editor, TextEditorPane::copy);
-                Button cutButton = createButton("Cut", Controls.graphic(Feather.SCISSORS.getDescription()), editor, TextEditorPane::cut);
-                Button pasteButton = createButton("Paste", Controls.graphic(Feather.CLIPBOARD.getDescription()), editor, TextEditorPane::paste);
+                Button copyButton = createButton("Copy", Controls.graphic(MaterialDesignC.CONTENT_COPY.getDescription()), editor, TextEditorPane::copy);
+                Button cutButton = createButton("Cut", Controls.graphic(MaterialDesignC.CONTENT_CUT.getDescription()), editor, TextEditorPane::cut);
+                Button pasteButton = createButton("Paste", Controls.graphic(MaterialDesignC.CONTENT_PASTE.getDescription()), editor, TextEditorPane::paste);
 
-                Button undoButton = createButton("Undo", Controls.graphic(Feather.ROTATE_CCW.getDescription()), editor, TextEditorPane::undo);
-                Button redoButton = createButton("Redo", Controls.graphic(Feather.ROTATE_CW.getDescription()), editor, TextEditorPane::redo);
-                Button decreaseIndentButton = createButton("Decrease indentation", Controls.graphic(Feather.ARROW_LEFT.getDescription()), editor, TextEditorPane::decreaseIndentation);
-                Button increaseIndentButton = createButton("Increase indentation", Controls.graphic(Feather.ARROW_RIGHT.getDescription()), editor, TextEditorPane::increaseIndentation);
+                Button undoButton = createButton("Undo", Controls.graphic(MaterialDesignU.UNDO.getDescription()), editor, TextEditorPane::undo);
+                Button redoButton = createButton("Redo", Controls.graphic(MaterialDesignR.REDO.getDescription()), editor, TextEditorPane::redo);
+                Button decreaseIndentButton = createButton("Decrease indentation", Controls.graphic(MaterialDesignF.FORMAT_INDENT_DECREASE.getDescription()), editor, TextEditorPane::decreaseIndentation);
+                Button increaseIndentButton = createButton("Increase indentation", Controls.graphic(MaterialDesignF.FORMAT_INDENT_INCREASE.getDescription()), editor, TextEditorPane::increaseIndentation);
 
-                ToggleButton boldButton = createToggleButton("Bold", createTextStyleGraphic("B", "-fx-font-weight: bold;", false, false, false), editor, TextEditorPane::markBold);
-                ToggleButton italicsButton = createToggleButton("Italic", createTextStyleGraphic("I", "-fx-font-style: italic;", true, false, false), editor, TextEditorPane::markItalic);
-                ToggleButton underlineButton = createToggleButton("Underline", createTextStyleGraphic("U", "", false, true, false), editor, TextEditorPane::markUnderline);
-                ToggleButton strikeThroughButton = createToggleButton("Strike Through", createTextStyleGraphic("S", "", false, false, true), editor, TextEditorPane::markStrikeThrough);
+                ToggleButton boldButton = createToggleButton("Bold", Controls.graphic(MaterialDesignF.FORMAT_BOLD.getDescription()), editor, TextEditorPane::markBold);
+                ToggleButton italicsButton = createToggleButton("Italic", Controls.graphic(MaterialDesignF.FORMAT_ITALIC.getDescription()), editor, TextEditorPane::markItalic);
+                ToggleButton underlineButton = createToggleButton("Underline", Controls.graphic(MaterialDesignF.FORMAT_UNDERLINE.getDescription()), editor, TextEditorPane::markUnderline);
+                ToggleButton strikeThroughButton = createToggleButton("Strike Through", Controls.graphic(MaterialDesignF.FORMAT_STRIKETHROUGH.getDescription()), editor, TextEditorPane::markStrikeThrough);
 
                 ComboBoxEx<String> fontList = Controls.comboBoxEx(AVAILABLE_FONTS)
                         .font(fnt -> fnt != null ? javafx.scene.text.Font.font(fnt, 14) : null)
@@ -1819,22 +1819,22 @@ public class TextPane extends Control implements RichTextPane {
                         })
                         .comparator(Comparator.naturalOrder())
                         .build();
-                ColorPicker textColorPicker = createColorPicker("Text color", Color.BLACK);
-                ColorPicker backgroundColorPicker = createColorPicker("Background color", Color.TRANSPARENT_WHITE);
-                StackPane textColorButton = createTextColorButton(textColorPicker);
+
+                ColorButton textColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_TEXT.getDescription()), "Text color", Color.BLACK);
+                ColorButton fillColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_FILL.getDescription()), "Fill color", Color.BLACK);
 
                 fontList.setFocusTraversable(false);
                 sizeList.setFocusTraversable(false);
-                textColorPicker.setFocusTraversable(false);
-                backgroundColorPicker.setFocusTraversable(false);
+                textColorButton.setFocusTraversable(false);
+                fillColorButton.setFocusTraversable(false);
                 textColorButton.setFocusTraversable(false);
 
                 boldButton.selectedProperty().bindBidirectional(editor.boldProperty());
                 italicsButton.selectedProperty().bindBidirectional(editor.italicProperty());
                 underlineButton.selectedProperty().bindBidirectional(editor.underlineProperty());
                 strikeThroughButton.selectedProperty().bindBidirectional(editor.strikeThroughProperty());
-                bindFontLists(editor, fontList, sizeList, textColorPicker, backgroundColorPicker);
-                for (var picker : List.of(fontList.comboBox(), sizeList.comboBox(), textColorPicker, backgroundColorPicker)) {
+                bindFontLists(editor, fontList, sizeList, textColorButton, fillColorButton);
+                for (var picker : List.of(fontList.comboBox(), sizeList.comboBox(), textColorButton, fillColorButton)) {
                     picker.addEventHandler(ComboBoxBase.ON_HIDDEN, event -> restoreEditorFocus(editor, picker));
                 }
                 var sizeCombo = sizeList.comboBox();
@@ -1863,7 +1863,7 @@ public class TextPane extends Control implements RichTextPane {
                 underlineButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.UNDERLINE));
                 strikeThroughButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.STRIKETHROUGH));
                 textColorButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.TEXT_COLOR));
-                backgroundColorPicker.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.BACKGROUND_COLOR));
+                fillColorButton.disableProperty().bind(editor.toolbarControlDisabledBinding(ToolbarControl.BACKGROUND_COLOR));
 
                 ToolBarEx toolbar = Controls.toolBar()
                         .items(
@@ -1884,7 +1884,7 @@ public class TextPane extends Control implements RichTextPane {
                                 underlineButton,
                                 strikeThroughButton,
                                 textColorButton,
-                                backgroundColorPicker
+                                fillColorButton
                         )
                         .focusTraversable(false)
                         .bindLocation(editor.toolbarLocationProperty())
@@ -2059,68 +2059,50 @@ public class TextPane extends Control implements RichTextPane {
             });
         }
 
-        private static Node createTextStyleGraphic(String letterText, String letterStyle, boolean italic, boolean underline, boolean strikeThrough) {
-            Label letter = new Label(letterText);
-            letter.setStyle(letterStyle + " -fx-font-size: 14px;");
+        private static final class ColorButton extends ColorPicker {
 
-            StackPane graphic = new StackPane(letter);
-            if (underline || strikeThrough) {
-                Rectangle line = new Rectangle(14, 1, javafx.scene.paint.Color.BLACK);
-                if (underline) {
-                    StackPane.setAlignment(line, javafx.geometry.Pos.BOTTOM_CENTER);
-                }
-                graphic.getChildren().add(line);
+            private ColorButton(Node graphic, String tooltipText, Color defaultColor) {
+                super(FxUtil.convert(defaultColor));
+
+                setTooltip(new Tooltip(tooltipText));
+                setAccessibleText(tooltipText);
+                setStyle("-fx-color-label-visible: false;");
+
+                Rectangle colorBar = new Rectangle(16, 3);
+                colorBar.fillProperty().bind(valueProperty());
+
+                VBox box = new VBox(1, graphic, colorBar);
+                box.setAlignment(javafx.geometry.Pos.CENTER);
+                box.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+                box.setMouseTransparent(true);
+
+                Runnable installCustomGraphic = () -> {
+                    if (getScene() == null) {
+                        return;
+                    }
+                    applyCss();
+
+                    Node pickerColor = lookup(".picker-color");
+                    if (pickerColor != null) {
+                        pickerColor.setVisible(false);
+                        pickerColor.setManaged(false);
+                    }
+
+                    if (lookup(".color-picker-label") instanceof javafx.scene.control.Label label) {
+                        label.setGraphic(box);
+                        label.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+                        label.setAlignment(javafx.geometry.Pos.CENTER);
+                    }
+                };
+
+                sceneProperty().addListener((obs, oldScene, newScene) -> {
+                    if (newScene != null) {
+                        javafx.application.Platform.runLater(installCustomGraphic);
+                    }
+                });
+                skinProperty().addListener((obs, oldSkin, newSkin) ->
+                        javafx.application.Platform.runLater(installCustomGraphic));
             }
-            if (italic) {
-                graphic.getTransforms().add(new Shear(-Math.sin(MathUtil.rad(15)), 0, 8, 8));
-            }
-            graphic.setPrefSize(16, 16);
-
-            return graphic;
-        }
-
-        private static ColorPicker createColorPicker(String tooltip, Color defaultColor) {
-            ColorPicker colorPicker = new ColorPicker(FxUtil.convert(defaultColor));
-            colorPicker.setTooltip(new javafx.scene.control.Tooltip(tooltip));
-            colorPicker.setAccessibleText(tooltip);
-            colorPicker.setStyle("-fx-color-label-visible: false;");
-            return colorPicker;
-        }
-
-        private static StackPane createTextColorButton(ColorPicker colorPicker) {
-            Label letter = new Label("A");
-            letter.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
-
-            Rectangle colorBar = new Rectangle(16, 3);
-            colorBar.fillProperty().bind(colorPicker.valueProperty());
-
-            VBox graphic = new VBox(0, letter, colorBar);
-            graphic.setAlignment(javafx.geometry.Pos.CENTER);
-            graphic.setMouseTransparent(true);
-
-            StackPane button = new StackPane(colorPicker, graphic);
-            button.setAccessibleText("Text color");
-
-            Runnable hidePickerSwatch = () -> {
-                if (colorPicker.getScene() == null) {
-                    return;
-                }
-                colorPicker.applyCss();
-                Node pickerSwatch = colorPicker.lookup(".picker-color");
-                if (pickerSwatch != null) {
-                    pickerSwatch.setVisible(false);
-                    pickerSwatch.setManaged(false);
-                }
-            };
-            colorPicker.sceneProperty().addListener((obs, oldScene, newScene) -> {
-                if (newScene != null) {
-                    javafx.application.Platform.runLater(hidePickerSwatch);
-                }
-            });
-            colorPicker.skinProperty().addListener((obs, oldSkin, newSkin) ->
-                    javafx.application.Platform.runLater(hidePickerSwatch));
-
-            return button;
         }
 
         private static void bindFontLists(

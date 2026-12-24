@@ -26,8 +26,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.kordamp.ikonli.fontawesome6.FontAwesomeRegular;
-import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 
 import java.util.Comparator;
 import java.util.List;
@@ -238,19 +238,19 @@ class ControlsTest extends FxTestBase {
     void testGraphicAndIconCreation() throws Exception {
         runOnFxThreadAndWait(() -> {
             // Test graphic creation
-            Node graphic = Controls.graphic(FontAwesomeSolid.CHECK.getDescription());
+            Node graphic = Controls.graphic(MaterialDesignC.CHECK.getDescription());
             assertNotNull(graphic);
 
             // Test icon creation
-            com.dua3.utility.fx.icons.Icon icon = Controls.icon(FontAwesomeSolid.CHECK.getDescription());
+            com.dua3.utility.fx.icons.Icon icon = Controls.icon(MaterialDesignC.CHECK.getDescription());
             assertNotNull(icon);
 
             // Test graphic with size
-            graphic = Controls.graphic(FontAwesomeSolid.CHECK.getDescription(), 24);
+            graphic = Controls.graphic(MaterialDesignC.CHECK.getDescription(), 24);
             assertNotNull(graphic);
 
             // Test graphic with size and color
-            graphic = Controls.graphic(FontAwesomeSolid.CHECK.getDescription(), 24, Color.RED);
+            graphic = Controls.graphic(MaterialDesignC.CHECK.getDescription(), 24, Color.RED);
             assertNotNull(graphic);
         });
     }
@@ -263,7 +263,7 @@ class ControlsTest extends FxTestBase {
     void testTooltipIconCreation() throws Exception {
         runOnFxThreadAndWait(() -> {
             // Test tooltip icon with Paint
-            Node tooltipIcon = Controls.tooltipIcon(FontAwesomeRegular.FILE.getDescription(), 24, javafx.scene.paint.Color.BLUE, "Information");
+            Node tooltipIcon = Controls.tooltipIcon(MaterialDesignF.FILE_OUTLINE.getDescription(), 24, javafx.scene.paint.Color.BLUE, "Information");
             assertNotNull(tooltipIcon);
 
             // Add to scene to ensure tooltip is created
@@ -271,7 +271,7 @@ class ControlsTest extends FxTestBase {
             assertNotNull(scene);
 
             // Test tooltip icon with Color
-            tooltipIcon = Controls.tooltipIcon(FontAwesomeRegular.FILE.getDescription(), 24, Color.BLUE, "Information");
+            tooltipIcon = Controls.tooltipIcon(MaterialDesignF.FILE_OUTLINE.getDescription(), 24, Color.BLUE, "Information");
             assertNotNull(tooltipIcon);
 
             // Add to scene to ensure tooltip is created
