@@ -43,14 +43,18 @@ class TextEditorPaneEditingBehaviorTest extends FxTestBase {
             var scene = new Scene(new StackPane(editor));
             scene.getRoot().applyCss();
 
+            var i18n = I18NInstance.get();
+            String fillColorTooltip = i18n.get("dua3.utility.fx.controls.text.pane.tooltip.fill.color");
+            String undoTooltip = i18n.get("dua3.utility.fx.controls.text.pane.tooltip.undo");
             var background = editor.lookupAll(".color-picker").stream()
-                    .filter(node -> "Background color".equals(node.getAccessibleText()))
+                    .filter(node -> fillColorTooltip.equals(node.getAccessibleText()))
                     .map(ColorPicker.class::cast).findFirst().orElseThrow();
             var undo = editor.lookupAll(".button").stream()
                     .filter(Button.class::isInstance).map(Button.class::cast)
-                    .filter(button -> button.getTooltip() != null && "Undo".equals(button.getTooltip().getText()))
+                    .filter(button -> button.getTooltip() != null && undoTooltip.equals(button.getTooltip().getText()))
                     .findFirst().orElseThrow();
 
+            assertEquals(fillColorTooltip, background.getTooltip().getText());
             assertFalse(background.isDisabled());
             editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, false);
             editor.appendText("d");

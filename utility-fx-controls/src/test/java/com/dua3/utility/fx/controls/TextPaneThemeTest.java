@@ -118,14 +118,17 @@ class TextPaneThemeTest extends FxTestBase {
         addToScene(editor);
 
         runOnFxThreadAndWait(() -> {
+            var i18n = I18NInstance.get();
+            String boldTooltip = i18n.get("dua3.utility.fx.controls.text.pane.tooltip.bold");
+            String italicTooltip = i18n.get("dua3.utility.fx.controls.text.pane.tooltip.italic");
             var toggleButtons = editor.lookupAll(".toggle-button");
             javafx.scene.control.ToggleButton boldBtn = null;
             javafx.scene.control.ToggleButton italicBtn = null;
             for (var node : toggleButtons) {
                 if (node instanceof javafx.scene.control.ToggleButton tb) {
-                    if (tb.getTooltip() != null && "Bold".equals(tb.getTooltip().getText())) {
+                    if (tb.getTooltip() != null && boldTooltip.equals(tb.getTooltip().getText())) {
                         boldBtn = tb;
-                    } else if (tb.getTooltip() != null && "Italic".equals(tb.getTooltip().getText())) {
+                    } else if (tb.getTooltip() != null && italicTooltip.equals(tb.getTooltip().getText())) {
                         italicBtn = tb;
                     }
                 }
@@ -171,8 +174,8 @@ class TextPaneThemeTest extends FxTestBase {
             javafx.scene.control.ToggleButton b2 = null, i2 = null;
             for (var node : tb2) {
                 if (node instanceof javafx.scene.control.ToggleButton tb) {
-                    if (tb.getTooltip() != null && "Bold".equals(tb.getTooltip().getText())) b2 = tb;
-                    if (tb.getTooltip() != null && "Italic".equals(tb.getTooltip().getText())) i2 = tb;
+                    if (tb.getTooltip() != null && boldTooltip.equals(tb.getTooltip().getText())) b2 = tb;
+                    if (tb.getTooltip() != null && italicTooltip.equals(tb.getTooltip().getText())) i2 = tb;
                 }
             }
             assertNotNull(b2);

@@ -1771,19 +1771,31 @@ public class TextPane extends Control implements RichTextPane {
             editorRoot.setMinSize(0.0, 0.0);
 
             if (editor != null) {
-                Button copyButton = createButton("Copy", Controls.graphic(MaterialDesignC.CONTENT_COPY.getDescription()), editor, TextEditorPane::copy);
-                Button cutButton = createButton("Cut", Controls.graphic(MaterialDesignC.CONTENT_CUT.getDescription()), editor, TextEditorPane::cut);
-                Button pasteButton = createButton("Paste", Controls.graphic(MaterialDesignC.CONTENT_PASTE.getDescription()), editor, TextEditorPane::paste);
+                var i18n = I18NInstance.get();
+                Button copyButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.copy"),
+                        Controls.graphic(MaterialDesignC.CONTENT_COPY.getDescription()), editor, TextEditorPane::copy);
+                Button cutButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.cut"),
+                        Controls.graphic(MaterialDesignC.CONTENT_CUT.getDescription()), editor, TextEditorPane::cut);
+                Button pasteButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.paste"),
+                        Controls.graphic(MaterialDesignC.CONTENT_PASTE.getDescription()), editor, TextEditorPane::paste);
 
-                Button undoButton = createButton("Undo", Controls.graphic(MaterialDesignU.UNDO.getDescription()), editor, TextEditorPane::undo);
-                Button redoButton = createButton("Redo", Controls.graphic(MaterialDesignR.REDO.getDescription()), editor, TextEditorPane::redo);
-                Button decreaseIndentButton = createButton("Decrease indentation", Controls.graphic(MaterialDesignF.FORMAT_INDENT_DECREASE.getDescription()), editor, TextEditorPane::decreaseIndentation);
-                Button increaseIndentButton = createButton("Increase indentation", Controls.graphic(MaterialDesignF.FORMAT_INDENT_INCREASE.getDescription()), editor, TextEditorPane::increaseIndentation);
+                Button undoButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.undo"),
+                        Controls.graphic(MaterialDesignU.UNDO.getDescription()), editor, TextEditorPane::undo);
+                Button redoButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.redo"),
+                        Controls.graphic(MaterialDesignR.REDO.getDescription()), editor, TextEditorPane::redo);
+                Button decreaseIndentButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.decrease.indentation"),
+                        Controls.graphic(MaterialDesignF.FORMAT_INDENT_DECREASE.getDescription()), editor, TextEditorPane::decreaseIndentation);
+                Button increaseIndentButton = createButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.increase.indentation"),
+                        Controls.graphic(MaterialDesignF.FORMAT_INDENT_INCREASE.getDescription()), editor, TextEditorPane::increaseIndentation);
 
-                ToggleButton boldButton = createToggleButton("Bold", Controls.graphic(MaterialDesignF.FORMAT_BOLD.getDescription()), editor, TextEditorPane::markBold);
-                ToggleButton italicsButton = createToggleButton("Italic", Controls.graphic(MaterialDesignF.FORMAT_ITALIC.getDescription()), editor, TextEditorPane::markItalic);
-                ToggleButton underlineButton = createToggleButton("Underline", Controls.graphic(MaterialDesignF.FORMAT_UNDERLINE.getDescription()), editor, TextEditorPane::markUnderline);
-                ToggleButton strikeThroughButton = createToggleButton("Strike Through", Controls.graphic(MaterialDesignF.FORMAT_STRIKETHROUGH.getDescription()), editor, TextEditorPane::markStrikeThrough);
+                ToggleButton boldButton = createToggleButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.bold"),
+                        Controls.graphic(MaterialDesignF.FORMAT_BOLD.getDescription()), editor, TextEditorPane::markBold);
+                ToggleButton italicsButton = createToggleButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.italic"),
+                        Controls.graphic(MaterialDesignF.FORMAT_ITALIC.getDescription()), editor, TextEditorPane::markItalic);
+                ToggleButton underlineButton = createToggleButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.underline"),
+                        Controls.graphic(MaterialDesignF.FORMAT_UNDERLINE.getDescription()), editor, TextEditorPane::markUnderline);
+                ToggleButton strikeThroughButton = createToggleButton(i18n.get("dua3.utility.fx.controls.text.pane.tooltip.strikethrough"),
+                        Controls.graphic(MaterialDesignF.FORMAT_STRIKETHROUGH.getDescription()), editor, TextEditorPane::markStrikeThrough);
 
                 ComboBoxEx<String> fontList = Controls.comboBoxEx(AVAILABLE_FONTS)
                         .font(fnt -> fnt != null ? javafx.scene.text.Font.font(fnt, 14) : null)
@@ -1819,8 +1831,10 @@ public class TextPane extends Control implements RichTextPane {
                         .comparator(Comparator.naturalOrder())
                         .build();
 
-                ColorButton textColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_TEXT.getDescription()), "Text color", Color.BLACK);
-                ColorButton fillColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_FILL.getDescription()), "Fill color", Color.BLACK);
+                ColorButton textColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_TEXT.getDescription()),
+                        i18n.get("dua3.utility.fx.controls.text.pane.tooltip.text.color"), Color.BLACK);
+                ColorButton fillColorButton = new ColorButton(Controls.graphic(MaterialDesignF.FORMAT_COLOR_FILL.getDescription()),
+                        i18n.get("dua3.utility.fx.controls.text.pane.tooltip.fill.color"), Color.BLACK);
 
                 fontList.setFocusTraversable(false);
                 sizeList.setFocusTraversable(false);
