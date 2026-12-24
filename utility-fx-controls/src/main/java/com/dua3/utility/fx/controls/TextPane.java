@@ -68,7 +68,6 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.Skin;
 import javafx.scene.control.SkinBase;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -2059,52 +2058,6 @@ public class TextPane extends Control implements RichTextPane {
             });
         }
 
-        private static final class ColorButton extends ColorPicker {
-
-            private ColorButton(Node graphic, String tooltipText, Color defaultColor) {
-                super(FxUtil.convert(defaultColor));
-
-                setTooltip(new Tooltip(tooltipText));
-                setAccessibleText(tooltipText);
-                setStyle("-fx-color-label-visible: false;");
-
-                Rectangle colorBar = new Rectangle(16, 3);
-                colorBar.fillProperty().bind(valueProperty());
-
-                VBox box = new VBox(1, graphic, colorBar);
-                box.setAlignment(javafx.geometry.Pos.CENTER);
-                box.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
-                box.setMouseTransparent(true);
-
-                Runnable installCustomGraphic = () -> {
-                    if (getScene() == null) {
-                        return;
-                    }
-                    applyCss();
-
-                    Node pickerColor = lookup(".picker-color");
-                    if (pickerColor != null) {
-                        pickerColor.setVisible(false);
-                        pickerColor.setManaged(false);
-                    }
-
-                    if (lookup(".color-picker-label") instanceof javafx.scene.control.Label label) {
-                        label.setGraphic(box);
-                        label.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
-                        label.setAlignment(javafx.geometry.Pos.CENTER);
-                    }
-                };
-
-                sceneProperty().addListener((obs, oldScene, newScene) -> {
-                    if (newScene != null) {
-                        javafx.application.Platform.runLater(installCustomGraphic);
-                    }
-                });
-                skinProperty().addListener((obs, oldSkin, newSkin) ->
-                        javafx.application.Platform.runLater(installCustomGraphic));
-            }
-        }
-
         private static void bindFontLists(
                 TextEditorPane editor,
                 ComboBoxEx<String> fontList,
@@ -3360,4 +3313,5 @@ public class TextPane extends Control implements RichTextPane {
 
         private record CaretInfo(double x, double y, double height) {}
     }
+
 }
