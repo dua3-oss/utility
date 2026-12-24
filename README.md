@@ -241,6 +241,12 @@ could not be loaded.
 
 ## Changes
 
+## 26.2.1
+
+- fix about dialog positioning
+- localize TextEditorPane tooltips
+- replace feather and fontawesome icons with material design icons
+
 ## 26.2.0
 
 - fix deadlock during concurrent initialization of the Color and RGBColor classes
