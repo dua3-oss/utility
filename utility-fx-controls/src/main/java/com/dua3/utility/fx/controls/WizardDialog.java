@@ -48,7 +48,7 @@ public class WizardDialog extends Dialog<@Nullable Map<String, @Nullable Object>
     /**
      * Cancelable flag.
      */
-    private boolean cancelable;
+    private final boolean cancelable;
     /**
      * Map {@code <page-name> |-> <page-information>}.
      */
