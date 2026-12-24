@@ -2,11 +2,13 @@ package com.dua3.utility.fx.controls;
 
 import com.dua3.utility.text.MessageFormatter;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -19,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -41,6 +44,28 @@ class AboutDialogBuilderTest extends FxTestBase {
 
             assertNotNull(dialog);
             assertEquals("About", dialog.getTitle());
+        });
+    }
+
+    @Test
+    void centersOnParentStage() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            Stage parent = new Stage();
+            parent.setScene(new Scene(new Pane(), 400, 300));
+            parent.show();
+            try {
+                Dialog<Void> dialog = Dialogs.about(parent).applicationName("Test Application").build();
+                try {
+                    dialog.show();
+                    assertSame(parent, dialog.getOwner());
+                    assertEquals(parent.getX() + parent.getScene().getWidth() / 2,
+                            dialog.getX() + dialog.getDialogPane().getScene().getWidth() / 2, 2.0);
+                } finally {
+                    dialog.close();
+                }
+            } finally {
+                parent.close();
+            }
         });
     }
 

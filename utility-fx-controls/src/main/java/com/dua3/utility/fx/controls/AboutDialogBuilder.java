@@ -447,6 +447,15 @@ public class AboutDialogBuilder {
         Dialog<Void> dlg = new Dialog<>();
         dlg.getDialogPane().getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
         dlg.setDialogPane(dialogPane);
+        if (parentStage != null) {
+            if (parentStage.getScene() != null) {
+                dlg.initOwner(parentStage);
+            } else {
+                // Older JavaFX versions need an owner scene when initializing the dialog owner.
+                Stage stage = (Stage) dialogPane.getScene().getWindow();
+                stage.getIcons().addAll(parentStage.getIcons());
+            }
+        }
 
         if (!title.isBlank()) {
             dlg.setTitle(title);
@@ -456,11 +465,6 @@ public class AboutDialogBuilder {
             dlg.setTitle(i18n().get("dua3.utility.fx.controls.about.dialog.title"));
         }
         dialogPane.getButtonTypes().addAll(ButtonType.OK);
-
-        if (parentStage != null) {
-            Stage stage = (Stage) dlg.getDialogPane().getScene().getWindow();
-            stage.getIcons().addAll(parentStage.getIcons());
-        }
 
         LangUtil.applyIfNonNull(graphic, dlg::setGraphic);
         LangUtil.applyIfNonNull(expandableContent, dialogPane::setExpandableContent);
