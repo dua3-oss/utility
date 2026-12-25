@@ -1725,7 +1725,7 @@ public class TextPane extends Control implements RichTextPane {
         private final Timeline dragAutoscrollTimeline;
 
         private volatile boolean caretVisibilityRequested;
-        private boolean draggingSelection;
+        private boolean selectionDragActive;
         private double dragSceneX;
         private double dragSceneY;
 
@@ -1981,14 +1981,27 @@ public class TextPane extends Control implements RichTextPane {
 
                 // Route interaction through the internal ScrollPane so input works regardless of focus owner.
                 scrollPane.addEventFilter(MouseEvent.MOUSE_PRESSED, evt -> {
-                    editor.processMousePressed(evt);
-                    stopSelectionDragAutoscroll();
+                    if (evt.getButton() == MouseButton.PRIMARY) {
+                        endSelectionDrag();
+                        // The press determines whether this gesture can select text.
+                        selectionDragActive = editor.processMousePressed(evt);
+                    }
                 });
                 scrollPane.addEventFilter(MouseEvent.MOUSE_DRAGGED, evt -> {
-                    editor.processMouseDragged(evt);
-                    updateSelectionDragAutoscroll(evt);
+                    if (!evt.isPrimaryButtonDown()) {
+                        endSelectionDrag();
+                    } else {
+                        if (selectionDragActive) {
+                            editor.processMouseDragged(evt);
+                            updateSelectionDragAutoscroll(evt);
+                        }
+                    }
                 });
-                scrollPane.addEventFilter(MouseEvent.MOUSE_RELEASED, evt -> stopSelectionDragAutoscroll());
+                scrollPane.addEventFilter(MouseEvent.MOUSE_RELEASED, evt -> {
+                    if (!evt.isPrimaryButtonDown()) {
+                        endSelectionDrag();
+                    }
+                });
                 scrollPane.addEventFilter(KeyEvent.KEY_PRESSED, editor::processKeyPressed);
                 scrollPane.addEventFilter(KeyEvent.KEY_TYPED, editor::processKeyTyped);
                 scrollPane.focusedProperty().addListener((obs, oldVal, newVal) -> updateCaretAnimationState());
@@ -2254,18 +2267,17 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private void updateSelectionDragAutoscroll(MouseEvent evt) {
-            if (editor == null || !editor.isEditable() || !evt.isPrimaryButtonDown()) {
-                stopSelectionDragAutoscroll();
+            if (editor == null || !editor.isEditable()) {
+                dragAutoscrollTimeline.stop();
                 return;
             }
 
-            draggingSelection = true;
             dragSceneX = evt.getSceneX();
             dragSceneY = evt.getSceneY();
 
             Bounds viewport = getViewportSceneBounds();
             if (viewport == null) {
-                stopSelectionDragAutoscroll();
+                dragAutoscrollTimeline.stop();
                 return;
             }
 
@@ -2283,14 +2295,14 @@ public class TextPane extends Control implements RichTextPane {
         }
 
         private void autoScrollDuringSelectionDrag() {
-            if (!draggingSelection || editor == null || !editor.isEditable()) {
-                stopSelectionDragAutoscroll();
+            if (!selectionDragActive || editor == null || !editor.isEditable()) {
+                dragAutoscrollTimeline.stop();
                 return;
             }
 
             Bounds viewport = getViewportSceneBounds();
             if (viewport == null) {
-                stopSelectionDragAutoscroll();
+                dragAutoscrollTimeline.stop();
                 return;
             }
 
@@ -2340,11 +2352,9 @@ public class TextPane extends Control implements RichTextPane {
             editor.selectPositionCaret(caret);
         }
 
-        private void stopSelectionDragAutoscroll() {
-            draggingSelection = false;
-            if (dragAutoscrollTimeline.getStatus() == Animation.Status.RUNNING) {
-                dragAutoscrollTimeline.stop();
-            }
+        private void endSelectionDrag() {
+            selectionDragActive = false;
+            dragAutoscrollTimeline.stop();
         }
 
         private @Nullable Bounds getViewportSceneBounds() {
@@ -2491,7 +2501,7 @@ public class TextPane extends Control implements RichTextPane {
         @Override
         public void dispose() {
             caretTimeline.stop();
-            dragAutoscrollTimeline.stop();
+            endSelectionDrag();
             super.dispose();
         }
 
@@ -2527,7 +2537,10 @@ public class TextPane extends Control implements RichTextPane {
             if (shouldAnimateCaret()) {
                 restartCaretAnimation();
             } else {
-                stopSelectionDragAutoscroll();
+                if (!hasEditorFocus(getSkinnable())) {
+                    selectionDragActive = false;
+                }
+                dragAutoscrollTimeline.stop();
                 if (caretTimeline.getStatus() == Animation.Status.RUNNING) {
                     caretTimeline.stop();
                 }

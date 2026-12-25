@@ -41,7 +41,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -283,9 +282,9 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         });
     }
 
-    void processMousePressed(MouseEvent evt) {
-        if (!isTextInteractionEvent(evt)) {
-            return;
+    boolean processMousePressed(MouseEvent evt) {
+        if (!isTextMouseTarget(evt)) {
+            return false;
         }
         requestFocus();
 
@@ -293,7 +292,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         if (evt.getClickCount() >= 3) {
             selectLineAt(pos);
             evt.consume();
-            return;
+            return true;
         }
 
         if (evt.isShiftDown()) {
@@ -307,12 +306,10 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         }
 
         evt.consume();
+        return true;
     }
 
     void processMouseDragged(MouseEvent evt) {
-        if (!isTextInteractionEvent(evt)) {
-            return;
-        }
         selectPositionCaret(hitTest(evt));
         evt.consume();
     }
@@ -1743,11 +1740,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         return new Point2D(evt.getX() - snappedLeftInset(), evt.getY() - snappedTopInset());
     }
 
-    private boolean isTextInteractionEvent(MouseEvent evt) {
-        if (evt.getEventType() == MouseEvent.MOUSE_PRESSED && evt.getButton() != MouseButton.PRIMARY) {
-            return false;
-        }
-
+    private boolean isTextMouseTarget(MouseEvent evt) {
         Object rawTarget = evt.getTarget();
         if (!(rawTarget instanceof Node target)) {
             return false;
