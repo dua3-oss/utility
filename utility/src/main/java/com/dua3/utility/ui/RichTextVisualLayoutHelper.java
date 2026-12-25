@@ -5,6 +5,7 @@ import com.dua3.utility.text.FragmentedText;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.Run;
 import com.dua3.utility.text.Style;
+import com.dua3.utility.text.TextMeasurer;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -374,11 +375,13 @@ public final class RichTextVisualLayoutHelper {
                 continue;
             }
 
+            TextMeasurer measurer = fontUtil.getTextMeasurer(fragment.font());
+            String s = run.toString();
             int fragmentStart = run.getStart();
             int fragmentEnd = run.getEnd();
             for (int layoutPos = fragmentStart; layoutPos <= fragmentEnd; layoutPos++) {
                 int rel = layoutPos - fragmentStart;
-                double x = fragment.x() + textWidth(fontUtil, run, rel, fragment.font());
+                double x = fragment.x() + textWidth(measurer, s, rel);
                 int sourcePos = layoutToSourcePosition.map(layoutPos);
                 lineStart = Math.min(lineStart, sourcePos);
                 lineEnd = Math.max(lineEnd, sourcePos);
@@ -403,14 +406,14 @@ public final class RichTextVisualLayoutHelper {
         return new VisualLine(lineStart, lineEnd, lineTop, Math.max(1.0, lineHeight), boundaries);
     }
 
-    private static double textWidth(FontUtil fontUtil, Run run, int length, com.dua3.utility.text.Font font) {
+    private static double textWidth(TextMeasurer measurer, CharSequence cs, int length) {
         if (length <= 0) {
             return 0.0;
         }
-        if (length >= run.length()) {
-            return fontUtil.getTextWidth(run, font);
+        if (length >= cs.length()) {
+            return measurer.measureText(cs.toString()).width();
         }
-        return fontUtil.getTextWidth(run.subSequence(0, length), font);
+        return measurer.measureText(cs.subSequence(0, length).toString()).width();
     }
 
 }
