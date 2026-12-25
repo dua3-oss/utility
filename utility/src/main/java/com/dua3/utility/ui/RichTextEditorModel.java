@@ -35,7 +35,7 @@ public class RichTextEditorModel {
     private int caret;
     private final FontUtil fontUtil;
     private final RichTextEditHistory history;
-    private @Nullable VisualLineCache visualLineCache;
+    private RichTextVisualLayoutHelper.@Nullable CachedLayout visualLineCache;
     private double preferredCaretX = Double.NaN;
 
     private ToDoubleFunction<RichTextEditorModel> pageWidthProvider = model -> Double.POSITIVE_INFINITY;
@@ -841,11 +841,13 @@ public class RichTextEditorModel {
 
     /**
      * Builds or reuses cached visual lines for the current text.
+     * Call {@link #invalidateVisualLineCache()} when the layout callback's metrics change
+     * independently of the width, wrapping mode or base font.
      *
      * @param availableWidth layout width
      * @param wrapText whether wrapping is enabled
      * @param baseFont base font
-     * @param blockLayoutFactory callback producing block layouts
+     * @param blockLayoutFactory callback producing block layouts for the supplied width, wrapping mode and font
      * @return visual lines in source coordinates
      */
     public List<VisualLine> buildVisualLines(
@@ -856,22 +858,9 @@ public class RichTextEditorModel {
     ) {
         double width = Math.max(1.0, availableWidth);
         double widthKey = wrapText ? width : Double.POSITIVE_INFINITY;
-        VisualLineCache cache = visualLineCache;
-        if (cache != null
-                && Double.compare(cache.widthKey(), widthKey) == 0
-                && Objects.equals(cache.font(), baseFont)) {
-            return cache.lines();
-        }
-
-        double defaultLineHeight = Math.max(1.0, baseFont.getFontData().height());
-        List<VisualLine> lines = RichTextVisualLayoutHelper.buildVisualLines(
-                RichTextVisualLayoutHelper.splitLogicalBlocks(text),
-                defaultLineHeight,
-                fontUtil,
-                blockLayoutFactory
-        );
-        visualLineCache = new VisualLineCache(widthKey, baseFont, lines);
-        return lines;
+        visualLineCache = RichTextVisualLayoutHelper.layout(text, widthKey, wrapText, baseFont, fontUtil,
+                blockLayoutFactory, visualLineCache);
+        return visualLineCache.visualLines().lines();
     }
 
     /**
@@ -1476,7 +1465,6 @@ public class RichTextEditorModel {
                 }
             }
         }
-        invalidateVisualLineCache();
         int newCaret = s + inserted.length();
         selectRange(newCaret, newCaret);
 
@@ -1557,7 +1545,10 @@ public class RichTextEditorModel {
         return builder.toRichText();
     }
 
-    private void invalidateVisualLineCache() {
+    /**
+     * Clears measured geometry when the layout callback's metrics change independently of the width or font.
+     */
+    public void invalidateVisualLineCache() {
         visualLineCache = null;
     }
 

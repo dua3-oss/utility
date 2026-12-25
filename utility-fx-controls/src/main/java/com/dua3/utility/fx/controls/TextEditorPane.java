@@ -121,6 +121,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         });
         sharedModel.setPageHeightProvider(model -> resolvePageHeightFromView());
         sharedModel.setWrapWidthProvider(model -> resolveCurrentWrapWidthFromView());
+        displayScaleProperty().addListener(observable -> sharedModel.invalidateVisualLineCache());
         this.defaultValue = initial;
         this.committedValue = new SimpleObjectProperty<>(this, "value", initial);
         this.state = new ObjectInputControlState<>(committedValue, () -> defaultValue, value -> Optional.empty());
