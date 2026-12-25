@@ -73,6 +73,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -491,7 +492,7 @@ public class TextPane extends Control implements RichTextPane {
     @Override
     protected double computePrefWidth(double height) {
         double textWidth = getFont().getFontData().spaceWidth() * 40.0 * getDisplayScale();
-        return snappedLeftInset() + Math.ceil(textWidth) + snappedRightInset();
+        return snappedLeftInset() + lineNumberGutterWidth() + Math.ceil(textWidth) + snappedRightInset();
     }
 
     /**
@@ -503,12 +504,16 @@ public class TextPane extends Control implements RichTextPane {
     @Override
     protected double computePrefHeight(double width) {
         double contentWidth = width > 0
-                ? Math.max(1.0, width - snappedLeftInset() - snappedRightInset())
+                ? Math.max(1.0, width - snappedLeftInset() - snappedRightInset() - lineNumberGutterWidth())
                 : Math.ceil(getFont().getFontData().spaceWidth() * 40.0f * getDisplayScale());
         RichTextPaneLayoutHelper.Layout<InlineControlPlacement> layout = createLayout(contentWidth);
         double pref = snappedTopInset() + Math.ceil(layout.height()) + snappedBottomInset();
         pref = Math.max(pref, super.computePrefHeight(width));
         return clampToMaxHeight(pref);
+    }
+
+    final double lineNumberGutterWidth() {
+        return getSkin() instanceof TextPaneSkin skin ? skin.lineNumberGutterWidth() : 0.0;
     }
 
     /**
@@ -1679,6 +1684,7 @@ public class TextPane extends Control implements RichTextPane {
         private final ScrollPane scrollPane = new ScrollPane(scrollContent);
         private final TiledContentBackground contentBackground = new TiledContentBackground();
         private final VBox editorRoot = new VBox();
+        private final @Nullable LineNumberGutter lineNumbers;
         private volatile boolean dirty = true;
         private double lastAvailableWidth = Double.NaN;
         private double lastDisplayScale = Double.NaN;
@@ -1911,10 +1917,24 @@ public class TextPane extends Control implements RichTextPane {
                     }
                 });
 
-                VBox.setVgrow(scrollPane, Priority.ALWAYS);
-                editorRoot.getChildren().setAll(toolbar, scrollPane);
+                var gutter = new LineNumberGutter();
+                lineNumbers = gutter;
+                gutter.visibleProperty().bind(editor.showLineNumbersProperty());
+                gutter.managedProperty().bind(gutter.visibleProperty());
+                registerChangeListener(editor.showLineNumbersProperty(), obs -> {
+                    if (!gutter.isVisible()) {
+                        gutter.clear();
+                    }
+                    invalidate();
+                });
+                HBox editorContent = new HBox(gutter, scrollPane);
+                editorContent.setMinSize(0.0, 0.0);
+                HBox.setHgrow(scrollPane, Priority.ALWAYS);
+                VBox.setVgrow(editorContent, Priority.ALWAYS);
+                editorRoot.getChildren().setAll(toolbar, editorContent);
                 getChildren().setAll(editorRoot);
             } else {
+                lineNumbers = null;
                 getChildren().setAll(scrollPane);
             }
 
@@ -2518,9 +2538,18 @@ public class TextPane extends Control implements RichTextPane {
 
         @Override
         protected void layoutChildren(double contentX, double contentY, double contentWidth, double contentHeight) {
+            lineNumberGutterWidth();
             super.layoutChildren(contentX, contentY, contentWidth, contentHeight);
             refreshIfNeeded();
             paintVisibleTiles();
+        }
+
+        private double lineNumberGutterWidth() {
+            if (editor == null || lineNumbers == null || !lineNumbers.isVisible()) {
+                return 0.0;
+            }
+            lineNumbers.prepare(editor.getDocumentText(), editor.getTextFont().scaled((float) editor.getDisplayScale()));
+            return lineNumbers.prefWidth(-1);
         }
 
         private void paintVisibleTiles() {
@@ -2528,13 +2557,20 @@ public class TextPane extends Control implements RichTextPane {
             if (viewportNode == null || viewportNode.getScene() == null) {
                 return;
             }
-            Bounds viewportBounds = contentPane.sceneToLocal(viewportNode.localToScene(viewportNode.getLayoutBounds()));
+            Bounds viewportInScene = viewportNode.localToScene(viewportNode.getLayoutBounds());
+            Bounds viewportBounds = contentPane.sceneToLocal(viewportInScene);
             if (viewportBounds == null) {
                 return;
             }
             Rectangle2D viewport = new Rectangle2D(viewportBounds.getMinX(), viewportBounds.getMinY(),
                     viewportBounds.getWidth(), viewportBounds.getHeight());
             canvas.paint(viewport);
+            if (lineNumbers != null && lineNumbers.isVisible()) {
+                Bounds viewportInGutter = lineNumbers.sceneToLocal(viewportInScene);
+                if (viewportInGutter != null) {
+                    lineNumbers.paint(viewportBounds, viewportInGutter);
+                }
+            }
             for (Node node : inlineLayer.getChildren()) {
                 if (node instanceof TableNode tableNode) {
                     tableNode.paintVisibleTiles(viewport);
@@ -2550,7 +2586,8 @@ public class TextPane extends Control implements RichTextPane {
 
         private void prepareContentForPreferredHeight(double width, double rightInset, double leftInset) {
             TextPane control = getSkinnable();
-            double visualWidth = Math.max(1.0, width > 0.0 ? width - leftInset - rightInset : control.computePrefWidth(-1));
+            double visualWidth = width > 0.0 ? width - leftInset - rightInset : control.computePrefWidth(-1);
+            visualWidth = Math.max(1.0, visualWidth - lineNumberGutterWidth());
             double availableWidth = control.isWrapText() ? visualWidth : 1.0;
             RichTextPaneLayoutHelper.Layout<InlineControlPlacement> layout = control.createLayout(availableWidth);
             double contentWidth = Math.max(1.0, Math.ceil(layout.width()));
@@ -2626,10 +2663,10 @@ public class TextPane extends Control implements RichTextPane {
             double availableWidth = control.isWrapText() ? vp.getWidth() : 1.0;
             boolean viewportWidthUnavailable = !Double.isFinite(availableWidth) || availableWidth <= 0.0;
             if (control.isWrapText() && viewportWidthUnavailable) {
-                availableWidth = control.getWidth() - control.snappedLeftInset() - control.snappedRightInset();
+                availableWidth = control.getWidth() - control.snappedLeftInset() - control.snappedRightInset() - lineNumberGutterWidth();
             }
             if (!Double.isFinite(availableWidth) || availableWidth <= 0.0) {
-                availableWidth = Math.max(1.0, control.computePrefWidth(-1));
+                availableWidth = Math.max(1.0, control.computePrefWidth(-1) - lineNumberGutterWidth());
             }
             return availableWidth;
         }
@@ -2649,7 +2686,7 @@ public class TextPane extends Control implements RichTextPane {
             contentPane.setPrefSize(canvas.getWidth(), canvas.getHeight());
             contentPane.resize(canvas.getWidth(), canvas.getHeight());
 
-            ensureEditorContentHeight(control, availableWidth, previousCanvasHeight);
+            updateEditorGeometry(availableWidth, previousCanvasHeight);
 
             inlineLayer.getChildren().clear();
             Set<Node> added = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -2953,31 +2990,38 @@ public class TextPane extends Control implements RichTextPane {
             return run.getStyles().contains(RichTextPaneLayoutHelper.STYLE_INVISIBLE_TEXT);
         }
 
-        private void ensureEditorContentHeight(TextPane control, double availableWidth, double previousCanvasHeight) {
-            if (!(control instanceof TextEditorPane tep)) {
+        private void updateEditorGeometry(double availableWidth, double previousCanvasHeight) {
+            if (editor == null) {
                 return;
             }
 
-            List<VisualLine> lines = tep.buildVisualLines(availableWidth);
+            List<VisualLine> lines = editor.buildVisualLines(availableWidth);
             if (lines.isEmpty()) {
                 return;
             }
 
-            int lineIndex = RichTextVisualLayoutHelper.lineIndexForCaret(lines, tep.getCaretPosition());
+            int lineIndex = RichTextVisualLayoutHelper.lineIndexForCaret(lines, editor.getCaretPosition());
             if (lineIndex < 0 || lineIndex >= lines.size()) {
                 return;
             }
 
             VisualLine line = lines.get(lineIndex);
-            double requiredHeight = Math.ceil(line.top() + line.height());
+            double caretBottom = Math.ceil(line.top() + line.height());
+            double requiredHeight = caretBottom;
+            if (lineNumbers != null && lineNumbers.isVisible()) {
+                lineNumberGutterWidth();
+                lineNumbers.setVisualLines(lines);
+                VisualLine last = lines.getLast();
+                requiredHeight = Math.max(requiredHeight, Math.ceil(last.top() + last.height()));
+            }
             if (requiredHeight > canvas.getHeight()) {
                 canvas.resize(canvas.getWidth(), requiredHeight);
                 contentPane.setMinHeight(requiredHeight);
                 contentPane.setPrefHeight(requiredHeight);
                 contentPane.resize(canvas.getWidth(), requiredHeight);
-                if (requiredHeight > previousCanvasHeight + 0.5) {
+                if (caretBottom > previousCanvasHeight + 0.5) {
                     caretVisibilityRequested = true;
-                    if (lineIndex == lines.size() - 1 && tep.getCaretPosition() == tep.getLength()) {
+                    if (lineIndex == lines.size() - 1 && editor.getCaretPosition() == editor.getLength()) {
                         scrollPane.setVvalue(1.0);
                     }
                 }

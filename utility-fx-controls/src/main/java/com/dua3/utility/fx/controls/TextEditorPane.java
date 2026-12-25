@@ -66,6 +66,7 @@ import java.util.stream.Stream;
  */
 public class TextEditorPane extends TextPane implements InputControl<RichText>, RichTextEditorPane {
     private final BooleanProperty editable = new SimpleBooleanProperty(this, "editable", true);
+    private final BooleanProperty showLineNumbers = new SimpleBooleanProperty(this, "showLineNumbers", false);
     private final BooleanProperty enterKeyInsertsNewline = new SimpleBooleanProperty(this, "enterKeyInsertsNewline", true);
     private final ObjectProperty<DetachableNode.Location> toolbarLocation = new SimpleObjectProperty<>(this, "toolbarLocation", DetachableNode.Location.EMBEDDED);
     private final ObjectProperty<@Nullable Parent> toolbarApplicationParent = new SimpleObjectProperty<>(this, "toolbarApplicationParent", null);
@@ -116,7 +117,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
         document.set(initial);
         this.sharedModel = new RichTextEditorModel(initial, MAX_HISTORY_SIZE, FxFontUtil.getInstance());
         sharedModel.setPageWidthProvider(model -> {
-            double fallback = getWidth() - snappedLeftInset() - snappedRightInset();
+            double fallback = getWidth() - snappedLeftInset() - snappedRightInset() - lineNumberGutterWidth();
             return Double.isFinite(fallback) && fallback > 1.0 ? fallback : 1.0;
         });
         sharedModel.setPageHeightProvider(model -> resolvePageHeightFromView());
@@ -174,6 +175,33 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
      */
     public final RichText getDocumentText() {
         return sharedModel.getText();
+    }
+
+    /**
+     * Returns the property controlling whether logical line numbers are shown beside the text.
+     *
+     * @return the bindable line-number visibility property, false by default
+     */
+    public final BooleanProperty showLineNumbersProperty() {
+        return showLineNumbers;
+    }
+
+    /**
+     * Returns whether the editor shows line numbers.
+     *
+     * @return true when line numbers are visible
+     */
+    public final boolean isShowLineNumbers() {
+        return showLineNumbers.get();
+    }
+
+    /**
+     * Sets whether the editor shows line numbers.
+     *
+     * @param value true to show line numbers
+     */
+    public final void setShowLineNumbers(boolean value) {
+        showLineNumbers.set(value);
     }
 
     /**
@@ -1849,7 +1877,7 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
             }
         }
 
-        double fallback = getWidth() - snappedLeftInset() - snappedRightInset();
+        double fallback = getWidth() - snappedLeftInset() - snappedRightInset() - lineNumberGutterWidth();
         return Double.isFinite(fallback) && fallback > 1.0 ? fallback : 1.0;
     }
 
