@@ -5,15 +5,20 @@ import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
+import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -24,6 +29,66 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextEditorPaneMouseDragTest extends FxTestBase {
+
+    @Test
+    void draggingAcrossTextDoesNotRecreateTheDocumentLayout() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            var inlineNodesCreated = new AtomicInteger();
+            var text = new RichTextBuilderFx();
+            text.append("A line of text.\n".repeat(150));
+            text.appendInlineNode(() -> new Button("Inline button " + inlineNodesCreated.incrementAndGet()));
+            var editor = new TextEditorPane(text.toRichText());
+            editor.setWrapText(true);
+            editor.setShowLineNumbers(true);
+            var scene = addToScene(editor);
+            ScrollPane scroll = scrollPane(editor);
+            Bounds viewport = viewportBounds(scroll);
+            Node target = scroll.getContent();
+            double x = viewport.getMinX() + 2;
+            double top = viewport.getMinY();
+            fireMouse(target, MouseEvent.MOUSE_PRESSED, x, top + 5);
+            scene.getRoot().layout();
+            int beforeDrag = inlineNodesCreated.get();
+            assertTrue(beforeDrag > 0);
+
+            for (int y = 40; y <= 120; y += 20) {
+                fireMouse(target, MouseEvent.MOUSE_DRAGGED, x, top + y);
+                assertEquals(beforeDrag, inlineNodesCreated.get(), "drag hit testing recreated inline nodes");
+                scene.getRoot().layout();
+                assertEquals(beforeDrag, inlineNodesCreated.get(), "painting the selection recreated inline nodes");
+            }
+            fireMouse(target, MouseEvent.MOUSE_RELEASED, x, top + 120);
+            assertEquals(0, editor.getAnchor());
+            assertTrue(editor.getSelectedText().toPlainText().startsWith("A line of text.\n"));
+        });
+    }
+
+    @Test
+    void largeSelectionPaintsVisibleRowsAsTheViewportScrolls() throws Exception {
+        var editor = new TextEditorPane("A line of text.\n".repeat(500));
+        var scene = addToScene(editor);
+
+        runOnFxThreadAndWait(() -> {
+            editor.selectAll();
+            ScrollPane scroll = scrollPane(editor);
+            for (double scrollValue : new double[]{0.0, 0.9}) {
+                scroll.setVvalue(scrollValue);
+                scene.getRoot().layout();
+                Group content = assertInstanceOf(Group.class, scroll.getContent());
+                Pane layers = assertInstanceOf(Pane.class, content.getChildren().getFirst());
+                List<Rectangle> markers = layers.getChildren().stream().filter(Pane.class::isInstance)
+                        .map(Pane.class::cast).flatMap(layer -> layer.getChildren().stream())
+                        .filter(Rectangle.class::isInstance).map(Rectangle.class::cast)
+                        .filter(marker -> marker.getWidth() > 1.0).toList();
+                double centerY = content.sceneToLocal(viewportBounds(scroll)).getCenterY();
+                double lineHeight = editor.getTextFont().getFontData().height();
+                assertTrue(markers.stream().anyMatch(marker -> Math.abs(marker.getY() - centerY) <= lineHeight),
+                        "the current viewport should show the existing selection");
+                assertTrue(markers.size() < 500, "selection markers should be limited to visible rows");
+                assertEquals(editor.getLength(), editor.getSelection().getLength());
+            }
+        });
+    }
 
     @Test
     void draggingTheScrollbarPastTheViewportPreservesSelection() throws Exception {
