@@ -241,6 +241,10 @@ could not be loaded.
 
 ## Changes
 
+## 26.2.2
+
+- Optimize RichTextEditorModel
+
 ## 26.2.1
 
 - fix about dialog positioning

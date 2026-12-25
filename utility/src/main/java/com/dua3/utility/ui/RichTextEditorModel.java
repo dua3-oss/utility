@@ -1511,19 +1511,26 @@ public class RichTextEditorModel {
     }
 
     private static RichText normalizeParagraphIndentation(RichText value) {
-        RichText normalized = value;
+        if (value.runStream().noneMatch(run -> run.attributes().containsKey(Style.TEXT_INDENT_LEFT))) {
+            return value;
+        }
+
+        // Normalize paragraph slices so each attribute change only copies that paragraph.
+        RichTextBuilder normalized = new RichTextBuilder(value.length());
         int start = 0;
-        while (start < normalized.length()) {
+        while (start < value.length()) {
             int end = start;
-            while (end < normalized.length() && normalized.charAt(end) != '\n') end++;
-            Number indent = paragraphIndentAt(normalized, start);
+            while (end < value.length() && value.charAt(end) != '\n') end++;
             if (end > start) {
-                normalized = normalized.removeAttribute(Style.TEXT_INDENT_LEFT, start, end);
-                if (indent != null) normalized = normalized.apply(Map.of(Style.TEXT_INDENT_LEFT, indent), start, start + 1);
+                RichText paragraph = value.subSequence(start, end);
+                setParagraphIndentation(paragraph, 0, paragraphIndentAt(paragraph, 0)).appendTo(normalized);
+            }
+            if (end < value.length()) {
+                value.subSequence(end, end + 1).appendTo(normalized);
             }
             start = end + 1;
         }
-        return normalized;
+        return normalized.toRichText();
     }
 
     private static RichText setParagraphIndentation(RichText value, int position, @Nullable Number indent) {

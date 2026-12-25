@@ -4,6 +4,8 @@ import com.dua3.utility.text.RichText;
 import com.dua3.utility.text.Style;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -104,6 +106,32 @@ class RichTextEditorModelIndentationTest {
 
         assertNull(model.getText().attributesAt(0).get(Style.TEXT_INDENT_LEFT));
         assertNull(model.getText().attributesAt(5).get(Style.TEXT_INDENT_LEFT));
+    }
+
+    @Test
+    void normalizesPastedParagraphsAndPreservesNewlineAttributes() {
+        RichText text = RichText.valueOf("one\n\ntwo\n").apply(Style.BOLD, 1, 3);
+        RichText pasted = text
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 20.0f), 1, 2)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 30.0f), 2, 3)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 40.0f), 3, 5)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 50.0f), 6, 8)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 60.0f), 8, 9);
+        RichText expected = text
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 20.0f), 0, 1)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 40.0f), 3, 5)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 50.0f), 5, 6)
+                .apply(Map.of(Style.TEXT_INDENT_LEFT, 60.0f), 8, 9);
+        RichTextEditorModel model = new RichTextEditorModel();
+
+        model.replaceText(0, 0, pasted);
+        assertEquals(expected, model.getText());
+
+        model.undo();
+        assertEquals(RichText.emptyText(), model.getText());
+
+        model.redo();
+        assertEquals(expected, model.getText());
     }
 
     private static RichTextEditorModel indentedModel(String value) {
