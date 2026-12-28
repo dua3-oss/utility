@@ -243,7 +243,11 @@ could not be loaded.
 
 ## 26.2.2
 
-- Optimize RichTextEditorModel
+- TextPane/TextEditorPane
+  - fix performance issues for large documents
+  - add an optional gutter for displaying line numbers
+  - fix dragging scrollbar to top/bottom edge selects text
+  - optimize RichTextEditorModel
 
 ## 26.2.1
 
