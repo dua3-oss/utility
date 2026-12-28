@@ -7,7 +7,6 @@ import com.dua3.utility.options.Option;
 import com.dua3.utility.options.OptionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -268,7 +267,6 @@ class ArgumentsDialogTest {
      * This test is disabled because it requires a real GUI environment.
      */
     @Test
-    @Disabled("Requires interactive GUI input")
     void testShowDialog() {
         // Skip this test in headless mode
         if (GraphicsEnvironment.isHeadless()) {
