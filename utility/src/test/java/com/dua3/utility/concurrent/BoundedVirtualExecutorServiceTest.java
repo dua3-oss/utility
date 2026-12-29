@@ -1,5 +1,6 @@
 package com.dua3.utility.concurrent;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.function.Executable;
@@ -110,6 +111,7 @@ class BoundedVirtualExecutorServiceTest {
 
     @Test
     @SuppressWarnings("DataFlowIssue")
+    @SuppressFBWarnings({"RV_RETURN_VALUE_IGNORED_BAD_PRACTICE", "NP_NONNULL_PARAM_VIOLATION"})
     void nullArgumentsAreRejected() {
         assertNullArgumentRejected(() -> new BoundedVirtualExecutorService(1, null));
         try (var executor = new BoundedVirtualExecutorService(1)) {
