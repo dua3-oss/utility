@@ -40,21 +40,25 @@ class TextEditorPaneMouseDragTest extends FxTestBase {
             var editor = new TextEditorPane(text.toRichText());
             editor.setWrapText(true);
             editor.setShowLineNumbers(true);
-            var scene = addToScene(editor);
+            var root = addToScene(editor).getRoot();
+            root.applyCss();
+            root.layout();
             ScrollPane scroll = scrollPane(editor);
             Bounds viewport = viewportBounds(scroll);
             Node target = scroll.getContent();
             double x = viewport.getMinX() + 2;
             double top = viewport.getMinY();
             fireMouse(target, MouseEvent.MOUSE_PRESSED, x, top + 5);
-            scene.getRoot().layout();
+            root.layout();
+            // ScrollPane can change the wrap width during layout; let the editor finish that reflow.
+            root.layout();
             int beforeDrag = inlineNodesCreated.get();
             assertTrue(beforeDrag > 0);
 
             for (int y = 40; y <= 120; y += 20) {
                 fireMouse(target, MouseEvent.MOUSE_DRAGGED, x, top + y);
                 assertEquals(beforeDrag, inlineNodesCreated.get(), "drag hit testing recreated inline nodes");
-                scene.getRoot().layout();
+                root.layout();
                 assertEquals(beforeDrag, inlineNodesCreated.get(), "painting the selection recreated inline nodes");
             }
             fireMouse(target, MouseEvent.MOUSE_RELEASED, x, top + 120);
