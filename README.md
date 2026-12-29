@@ -243,6 +243,8 @@ could not be loaded.
 
 ## 26.2.2
 
+- Add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
+  on cancellation and shutdown.
 - TextPane/TextEditorPane
   - fix performance issues for large documents
   - add an optional gutter for displaying line numbers
