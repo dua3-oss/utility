@@ -38,7 +38,8 @@ the intended version.
 ```
 
 Review the printed BOM version, selected modules, retained module versions, source revision, and selection reasons.
-For a patch release, the task fails if no library changed; a BOM-only patch release is intentionally forbidden.
+A publication-relevant dependency catalog change can produce a BOM-only patch release, retaining all existing library
+versions. Build-only changes such as a `japicmp` version bump do not select a library or justify a release on their own.
 
 Do not manually set `projectVersion` in `gradle/version.toml` for the release. Finalization advances it to the next
 patch snapshot only after Maven Central publication succeeds.
