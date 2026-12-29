@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A list in rich text. Each list instance identifies a separate sequence of items.
+ * A list in rich text, i.e., an ordered or unordered list of items like {@code <ol>} and {@code <ul>}
+ * in HTML.
  */
 public final class RichTextList {
     /** Run attribute containing the enclosing {@link Item}. */
@@ -29,12 +30,20 @@ public final class RichTextList {
         this.ordered = ordered;
     }
 
-    /** @return whether the list uses numbers */
+    /**
+     * Checks whether this list is ordered.
+     *
+     * @return true if the list uses numbers
+     */
     public boolean ordered() {
         return ordered;
     }
 
-    /** @return the containing item, or null for a top-level list */
+    /**
+     * Gets the item that contains this list.
+     *
+     * @return the containing item, or null if this is a top-level list
+     */
     public @Nullable Item parent() {
         return parent;
     }
@@ -46,12 +55,20 @@ public final class RichTextList {
      * @param number the item's number
      */
     public record Item(RichTextList list, int number) {
-        /** @return the displayed marker, without its following space */
+        /**
+         * Gets the marker displayed for this item.
+         *
+         * @return the displayed marker, without its following space
+         */
         public String marker() {
             return list.ordered() ? number + "." : "•";
         }
 
-        /** @return the containing items followed by this item */
+        /**
+         * Gets the path from the outermost containing item to this item.
+         *
+         * @return the containing items followed by this item
+         */
         public List<Item> path() {
             List<Item> path = new ArrayList<>();
             for (Item item = this; item != null; item = item.list.parent) {
@@ -60,7 +77,11 @@ public final class RichTextList {
             return path;
         }
 
-        /** @return the 1-based nesting depth */
+        /**
+         * Gets this item's nesting depth.
+         *
+         * @return the 1-based nesting depth
+         */
         public int depth() {
             int depth = 1;
             for (Item item = list.parent; item != null; item = item.list.parent) {
@@ -71,17 +92,17 @@ public final class RichTextList {
     }
 
     /**
-     * Gets the list item associated with a run.
+     * Finds the list item associated with a run.
      *
      * @param run the run
-     * @return the item, or null for a run outside a list
+     * @return an optional containing the item, or empty if the run is outside a list
      */
     public static Optional<Item> item(Run run) {
         return run.getAttributes().get(ITEM_ATTRIBUTE) instanceof Item item ? Optional.of(item) : Optional.empty();
     }
 
     /**
-     * Tests whether the run displays a list marker.
+     * Checks whether the run displays a list marker.
      *
      * @param run the run
      * @return whether the run displays a list marker
@@ -91,10 +112,10 @@ public final class RichTextList {
     }
 
     /**
-     * Gets the list item of the first visible run.
+     * Finds the list item associated with the first visible run.
      *
      * @param text the text
-     * @return the item, or null if the text starts outside a list or is blank
+     * @return an optional containing the item, or empty if the text starts outside a list or is blank
      */
     public static Optional<Item> firstItem(RichText text) {
         for (Run run : text) {
@@ -106,7 +127,7 @@ public final class RichTextList {
     }
 
     /**
-     * Tests whether the run contains visible content.
+     * Checks whether the run contains visible content.
      *
      * @param run the run
      * @return whether the run contains anything beyond whitespace and structural separators
