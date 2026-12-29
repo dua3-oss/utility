@@ -241,7 +241,7 @@ could not be loaded.
 
 ## Changes
 
-## 26.2.2
+## 26.3.0
 
 - add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
   on cancellation and shutdown
