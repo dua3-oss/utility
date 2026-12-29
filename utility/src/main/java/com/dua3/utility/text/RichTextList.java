@@ -9,20 +9,25 @@ import java.util.Optional;
 /**
  * A list in rich text, i.e., an ordered or unordered list of items like {@code <ol>} and {@code <ul>}
  * in HTML.
+ *
+ * @param ordered whether this list is ordered.
+ * @param parent the containing item, or null if this is a top-level list
  */
-public final class RichTextList {
-    /** Run attribute containing the enclosing {@link Item}. */
+public record RichTextList(@Nullable Item parent, boolean ordered) {
+    /**
+     * Run attribute containing the enclosing {@link Item}.
+     */
     public static final String ITEM_ATTRIBUTE = "rich-text-list-item";
-    /** Run attribute identifying the displayed marker, including the space following it. */
-    public static final String MARKER_ATTRIBUTE = "rich-text-list-marker";
 
-    private final @Nullable Item parent;
-    private final boolean ordered;
+    /**
+     * Run attribute identifying the displayed marker, including the space following it.
+     */
+    public static final String MARKER_ATTRIBUTE = "rich-text-list-marker";
 
     /**
      * Creates a list.
      *
-     * @param parent the containing item for a nested list, or null for a top-level list
+     * @param parent  the containing item for a nested list, or null for a top-level list
      * @param ordered whether the list uses numbers
      */
     public RichTextList(@Nullable Item parent, boolean ordered) {
@@ -31,27 +36,9 @@ public final class RichTextList {
     }
 
     /**
-     * Checks whether this list is ordered.
-     *
-     * @return true if the list uses numbers
-     */
-    public boolean ordered() {
-        return ordered;
-    }
-
-    /**
-     * Gets the item that contains this list.
-     *
-     * @return the containing item, or null if this is a top-level list
-     */
-    public @Nullable Item parent() {
-        return parent;
-    }
-
-    /**
      * An item in a rich-text list.
      *
-     * @param list the list this item belongs to
+     * @param list   the list this item belongs to
      * @param number the item's number
      */
     public record Item(RichTextList list, int number) {
