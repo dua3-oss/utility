@@ -246,6 +246,7 @@ could not be loaded.
 - add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
   on cancellation and shutdown
 - add `ConcurrentUtil` utility class
+- convert RichTextList to a record class
 - TextPane/TextEditorPane
   - fix performance issues for large documents
   - add an optional gutter for displaying line numbers
