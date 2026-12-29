@@ -243,8 +243,9 @@ could not be loaded.
 
 ## 26.2.2
 
-- Add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
-  on cancellation and shutdown.
+- add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
+  on cancellation and shutdown
+- add `ConcurrentUtil` utility class
 - TextPane/TextEditorPane
   - fix performance issues for large documents
   - add an optional gutter for displaying line numbers
@@ -261,7 +262,7 @@ could not be loaded.
 
 - fix deadlock during concurrent initialization of the Color and RGBColor classes
 - fix TextEditorPane toolbar issues (focus changes etc)
-- allow custumizing what features to allow in TextEditorPane toolbar
+- allow customizing what features to allow in TextEditorPane toolbar
 - allow direct Canvas painting in TiledCanvas
 - enhance Cache to support identity based keys
 - add localization for de_CH
