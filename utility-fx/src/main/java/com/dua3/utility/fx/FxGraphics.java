@@ -295,12 +295,16 @@ public class FxGraphics implements Graphics {
     public void setStroke(Color c, float width) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        state.strokeColor = c;
-        state.fxStrokeColor = FxUtil.convert(state.strokeColor);
-        state.strokeWidth = width;
+        if (!c.equals(state.strokeColor)) {
+            state.strokeColor = c;
+            state.fxStrokeColor = FxUtil.convert(state.strokeColor);
+            gc.setStroke(state.fxStrokeColor);
+        }
 
-        gc.setStroke(state.fxStrokeColor);
-        gc.setLineWidth(state.strokeWidth);
+        if (width != state.strokeWidth) {
+            state.strokeWidth = width;
+            gc.setLineWidth(state.strokeWidth);
+        }
     }
 
     @Override
@@ -317,8 +321,10 @@ public class FxGraphics implements Graphics {
     public void setStrokeWidth(float width) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        state.strokeWidth = width;
-        gc.setLineWidth(state.strokeWidth);
+        if (width != state.strokeWidth) {
+            state.strokeWidth = width;
+            gc.setLineWidth(state.strokeWidth);
+        }
     }
 
     @Override
@@ -335,8 +341,10 @@ public class FxGraphics implements Graphics {
     public void setLineDashes(float[] lineDash) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        state.lineDashes = copyDashes(lineDash);
-        applyLineDashes();
+        if (!Arrays.equals(lineDash, state.lineDashes)) {
+            state.lineDashes = copyDashes(lineDash);
+            applyLineDashes();
+        }
     }
 
     @Override

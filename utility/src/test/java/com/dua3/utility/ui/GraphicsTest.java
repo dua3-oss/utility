@@ -111,37 +111,69 @@ class GraphicsTest {
         float dashOffset = 0.0f;
 
         @Override public float getWidth() { return 800; }
+
         @Override public float getHeight() { return 600; }
+
         @Override public FontUtil getFontUtil() { return FontUtil.getInstance(); }
+
         @Override public Font getDefaultFont() { return font; }
+
         @Override public void reset() {}
+
         @Override public void drawImage(Image image, float x, float y, ImageInterpolation interpolation) {}
+
         @Override public void strokeRect(float x, float y, float w, float h) {}
+
         @Override public void fillRect(float x, float y, float w, float h) {}
+
         @Override public void strokeEllipse(float x, float y, float rx, float ry, float angle) {}
+
         @Override public void fillEllipse(float x, float y, float rx, float ry, float angle) {}
+
         @Override public void strokeLine(float x1, float y1, float x2, float y2) {}
+
         @Override public void strokePath(Path2f path) {}
+
         @Override public void fillPath(Path2f path) {}
+
         @Override public void clip(Path2f path) {}
+
         @Override public void clip(Rectangle2f r) {}
+
         @Override public void resetClip() {}
+
         @Override public void setStroke(Color c, float width) { this.strokeColor = c; this.strokeWidth = width; }
+
         @Override public void setStrokeColor(Color c) { this.strokeColor = c; }
+
         @Override public void setStrokeWidth(float width) { this.strokeWidth = width; }
+
         @Override public Color getStrokeColor() { return strokeColor; }
+
         @Override public float getStrokeWidth() { return strokeWidth; }
+
         @Override public void setLineDashes(float[] lineDash) { this.lineDashes = lineDash; }
+
         @Override public float[] getLineDashes() { return lineDashes; }
+
         @Override public void setLineDashOffset(float lineDashOffset) { this.dashOffset = lineDashOffset; }
+
         @Override public float getLineDashOffset() { return dashOffset; }
+
         @Override public void setFill(Color c) { this.fillColor = c; }
+
         @Override public Color getFill() { return fillColor; }
+
         @Override public void setTransformation(AffineTransformation2f t) { this.transformation = t; }
+
         @Override public AffineTransformation2f getTransformation() { return transformation; }
+
         @Override public void setFont(Font f) { this.font = f; }
+
         @Override public Font getFont() { return font; }
+
         @Override public void drawText(CharSequence text, float x, float y) { drawnTexts.add(text.toString() + "@" + x + "," + y); }
+
         @Override public void close() {}
     }
 

@@ -265,6 +265,75 @@ public abstract class AbstractGraphicsTest {
         assertNotEquals(Color.WHITE.argb(), blended);
     }
 
+    @Test
+    protected void testStrokeChangesPreserveLineDashes() {
+        Graphics g = graphics();
+        g.setStroke(Color.BLUE, 4.0f);
+        g.setLineDashes(new float[]{20.0f, 20.0f});
+        g.strokeLine(20, 20, 100, 20);
+
+        g.setStroke(Color.RED, 8.0f);
+        g.strokeLine(20, 40, 100, 40);
+
+        g.setStroke(Color.BLUE, 4.0f);
+        g.strokeLine(20, 60, 100, 60);
+
+        g.setLineDashes(LangUtil.EMPTY_FLOAT_ARRAY);
+        g.strokeLine(20, 80, 100, 80);
+
+        BufferedImage rendered = getRenderedImage();
+        int dashX = 30;
+        int gapX = 50;
+        assertEquals(Color.BLUE.argb(), rendered.getRGB(dashX, 20), "Initial dash should use the original stroke color");
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(gapX, 20), "Initial dashed line should have a gap");
+        assertEquals(Color.RED.argb(), rendered.getRGB(dashX, 40), "Dash should use the changed stroke color");
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(gapX, 40), "Changing the stroke should preserve the gap");
+        assertEquals(Color.BLUE.argb(), rendered.getRGB(dashX, 60), "Dash should use the restored stroke color");
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(gapX, 60), "Restoring the stroke should preserve the gap");
+        assertEquals(Color.BLUE.argb(), rendered.getRGB(gapX, 80), "Clearing the dashes should fill the gap with the stroke color");
+    }
+
+    @Test
+    protected void testSetStrokeColorChangesStrokeButNotFill() {
+        Graphics g = graphics();
+        g.setFill(Color.YELLOW);
+        g.setStrokeWidth(6.0f);
+
+        g.setStrokeColor(Color.BLUE);
+        g.strokeLine(20, 20, 100, 20);
+
+        g.setStrokeColor(Color.RED);
+        g.fillRect(20, 30, 80, 20);
+        g.strokeLine(20, 60, 100, 60);
+
+        BufferedImage rendered = getRenderedImage();
+        assertEquals(Color.RED, g.getStrokeColor(), "The stroke color should report the latest value");
+        assertEquals(Color.BLUE.argb(), rendered.getRGB(60, 20), "The first line should use the first stroke color");
+        assertEquals(Color.YELLOW.argb(), rendered.getRGB(60, 40), "The rectangle should use the unchanged fill color");
+        assertEquals(Color.RED.argb(), rendered.getRGB(60, 60), "The second line should use the new stroke color");
+    }
+
+    @Test
+    protected void testSetStrokeColorPreservesStrokeWidthAndDashes() {
+        Graphics g = graphics();
+        float[] dashes = {20.0f, 20.0f};
+        g.setStroke(Color.BLUE, 8.0f);
+        g.setLineDashes(dashes);
+        g.setLineDashOffset(10.0f);
+
+        g.setStrokeColor(Color.RED);
+        g.strokeLine(20, 20, 100, 20);
+
+        assertEquals(8.0f, g.getStrokeWidth(), "Changing the color should preserve the stroke width");
+        assertArrayEquals(dashes, g.getLineDashes(), "Changing the color should preserve the dash pattern");
+        assertEquals(10.0f, g.getLineDashOffset(), "Changing the color should preserve the dash offset");
+
+        BufferedImage rendered = getRenderedImage();
+        assertEquals(Color.RED.argb(), rendered.getRGB(25, 22), "The dash should render in the new color at the original width");
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(25, 26), "The stroke should not extend beyond its original width");
+        assertEquals(Color.WHITE.argb(), rendered.getRGB(37, 20), "The dash offset should still shift a gap to this pixel");
+    }
+
     /**
      * Test for basic shape drawing methods
      */

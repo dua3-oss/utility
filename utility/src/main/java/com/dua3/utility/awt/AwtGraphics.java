@@ -240,11 +240,13 @@ public final class AwtGraphics implements Graphics {
     public void setStroke(Color c, float width) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        BasicStroke stroke = createStroke(width, state.lineDashes, state.lineDashOffset);
-        state.strokeWidth = width;
-        state.strokeColor = c;
-        state.awtStrokeColor = AwtUtil.convert(state.strokeColor);
-        g2d.setStroke(stroke);
+        if (!c.equals(state.strokeColor) || width != state.strokeWidth) {
+            BasicStroke stroke = createStroke(width, state.lineDashes, state.lineDashOffset);
+            state.strokeWidth = width;
+            state.strokeColor = c;
+            state.awtStrokeColor = AwtUtil.convert(state.strokeColor);
+            g2d.setStroke(stroke);
+        }
     }
 
     @Override
@@ -259,9 +261,11 @@ public final class AwtGraphics implements Graphics {
     public void setStrokeWidth(float width) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        BasicStroke stroke = createStroke(width, state.lineDashes, state.lineDashOffset);
-        state.strokeWidth = width;
-        g2d.setStroke(stroke);
+        if (width != state.strokeWidth) {
+            BasicStroke stroke = createStroke(width, state.lineDashes, state.lineDashOffset);
+            state.strokeWidth = width;
+            g2d.setStroke(stroke);
+        }
     }
 
     @Override
@@ -278,10 +282,12 @@ public final class AwtGraphics implements Graphics {
     public void setLineDashes(float[] lineDash) {
         assert isDrawing : INSTANCE_HAS_ALREADY_BEEN_CLOSED;
 
-        float[] dashes = copyDashes(lineDash);
-        BasicStroke stroke = createStroke(state.strokeWidth, dashes, state.lineDashOffset);
-        state.lineDashes = dashes;
-        g2d.setStroke(stroke);
+        if (!Arrays.equals(lineDash, state.lineDashes)) {
+            float[] dashes = copyDashes(lineDash);
+            BasicStroke stroke = createStroke(state.strokeWidth, dashes, state.lineDashOffset);
+            state.lineDashes = dashes;
+            g2d.setStroke(stroke);
+        }
     }
 
     @Override

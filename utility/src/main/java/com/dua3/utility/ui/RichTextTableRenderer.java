@@ -60,27 +60,24 @@ public final class RichTextTableRenderer {
         for (RichTextTableHelper.GridLine line : layout.gridLines()) {
             float x = line.x1();
             float y = line.y1();
-            Border border;
             if (y == line.y2()) {
                 if (hasHeader && y == headerBottom) {
-                    border = presentation.headerSeparator();
+                    active = strokeLine(graphics, active, presentation.headerSeparator(), x, y, line.x2(), line.y2());
                 } else if (y == top) {
-                    border = hasHeader ? header : outer;
+                    active = strokeLine(graphics, active, hasHeader ? header : outer, x, y, line.x2(), line.y2());
                 } else {
-                    border = y == bottom ? outer : presentation.horizontalGrid();
+                    active = strokeLine(graphics, active, y == bottom ? outer : presentation.horizontalGrid(), x, y, line.x2(), line.y2());
                 }
             } else if (x != left && x != right) {
-                border = presentation.verticalGrid();
-            } else if (hasHeader && !header.equals(outer)) {
+                active = strokeLine(graphics, active, presentation.verticalGrid(), x, y, line.x2(), line.y2());
+            } else if (!hasHeader || header.equals(outer)) {
+                active = strokeLine(graphics, active, outer, x, y, line.x2(), line.y2());
+            } else {
                 active = strokeLine(graphics, active, header, x, y, x, headerBottom);
                 if (headerBottom < line.y2()) {
                     active = strokeLine(graphics, active, outer, x, headerBottom, x, line.y2());
                 }
-                continue;
-            } else {
-                border = outer;
             }
-            active = strokeLine(graphics, active, border, x, y, line.x2(), line.y2());
         }
     }
 
@@ -90,10 +87,10 @@ public final class RichTextTableRenderer {
         if (border.width() <= 0.0f) {
             return active;
         }
-        if (!border.equals(active)) {
-            graphics.setStroke(border.color(), border.width());
-        }
+
+        graphics.setStroke(border.color(), border.width());
         graphics.strokeLine(x1, y1, x2, y2);
+
         return border;
     }
 }
