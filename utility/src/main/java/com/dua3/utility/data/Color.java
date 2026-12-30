@@ -767,14 +767,39 @@ public sealed interface Color extends ColorDefaults permits HSLColor, HSVColor, 
     /**
      * Create color from HSV values.
      *
-     * @param h     the hue        [0 .. 360]
-     * @param s     the saturation [0 .. 1]
-     * @param v     the brightness [0 .. 1]
-     * @param alpha the alpha value     [0 .. 1]
+     * @param h     the hue         [0 .. 360]
+     * @param s     the saturation  [0 .. 1]
+     * @param v     the brightness  [0 .. 1]
+     * @param alpha the alpha value [0 .. 1]
      * @return the color
      */
     static HSVColor hsva(float h, float s, float v, float alpha) {
         return new HSVColor(h, s, v, alpha);
+    }
+
+    /**
+     * Create color from HSL values.
+     *
+     * @param h the hue        [0 .. 360]
+     * @param s the saturation [0 .. 1]
+     * @param l the lightness  [0 .. 1]
+     * @return the color
+     */
+    static HSLColor hsl(float h, float s, float l) {
+        return new HSLColor(h, s, l, 1);
+    }
+
+    /**
+     * Create color from HSL values.
+     *
+     * @param h     the hue         [0 .. 360]
+     * @param s     the saturation  [0 .. 1]
+     * @param l     the lightness   [0 .. 1]
+     * @param alpha the alpha value [0 .. 1]
+     * @return the color
+     */
+    static HSLColor hsla(float h, float s, float l, float alpha) {
+        return new HSLColor(h, s, l, alpha);
     }
 
     /**
