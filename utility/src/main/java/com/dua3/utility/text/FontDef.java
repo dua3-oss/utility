@@ -508,13 +508,15 @@ public final class FontDef {
      *
      * @param bold the value to set for the bold property. It can be true, false, or null to represent
      *             bold, non-bold, or unspecified respectively.
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setBold(@Nullable Boolean bold) {
+    public FontDef setBold(@Nullable Boolean bold) {
         this.fontspec = null;
         this.cssStyle = null;
         this.bold = bold;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -530,13 +532,15 @@ public final class FontDef {
      * Sets the color attribute of the FontDef instance.
      *
      * @param color the color to set, which can be null
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setColor(@Nullable Color color) {
+    public FontDef setColor(@Nullable Color color) {
         this.color = color;
         this.fontspec = null;
         this.cssStyle = null;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -552,13 +556,15 @@ public final class FontDef {
      * Sets the background color attribute of the FontDef instance.
      *
      * @param backgroundColor the background color to set, which can be null
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setBackgroundColor(@Nullable Color backgroundColor) {
+    public FontDef setBackgroundColor(@Nullable Color backgroundColor) {
         this.fontspec = null;
         this.cssStyle = null;
         this.backgroundColor = backgroundColor;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -583,9 +589,10 @@ public final class FontDef {
      * Sets the font family names for the FontDef instance.
      *
      * @param families the font family names to set. Can be null if no font family is specified.
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setFamilies(@Nullable SequencedCollection<String> families) {
+    public FontDef setFamilies(@Nullable SequencedCollection<String> families) {
         this.fontspec = null;
         this.cssStyle = null;
         this.families = families == null
@@ -603,15 +610,17 @@ public final class FontDef {
             default -> List.copyOf(new LinkedHashSet<>(families));
         };
         this.hash = 0;
+        return this;
     }
 
     /**
      * Sets the font family names for the FontDef instance.
      *
      * @param family the font family names to set. Can be null if no font family is specified.
+     * @return this instance
      */
-    public void setFamily(@Nullable String family) {
-        setFamilies(family == null ? null : parseFontFamilies(family, false));
+    public FontDef setFamily(@Nullable String family) {
+        return setFamilies(family == null ? null : parseFontFamilies(family, false));
     }
 
     /**
@@ -628,13 +637,15 @@ public final class FontDef {
      * Sets the italic property of the font definition.
      *
      * @param italic the value to set for the italic property. It can be null to indicate that the property is undefined.
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setItalic(@Nullable Boolean italic) {
+    public FontDef setItalic(@Nullable Boolean italic) {
         this.fontspec = null;
         this.cssStyle = null;
         this.italic = italic;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -650,13 +661,15 @@ public final class FontDef {
      * Sets the size of the font.
      *
      * @param size the font size in points. Can be null if the size is not defined.
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setSize(@Nullable Float size) {
+    public FontDef setSize(@Nullable Float size) {
         this.fontspec = null;
         this.cssStyle = null;
         this.size = size;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -675,13 +688,15 @@ public final class FontDef {
      *                       should have a strike-through effect.
      *                       If {@code null}, the strike-through property
      *                       will not be explicitly set.
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setStrikeThrough(@Nullable Boolean strikeThrough) {
+    public FontDef setStrikeThrough(@Nullable Boolean strikeThrough) {
         this.fontspec = null;
         this.cssStyle = null;
         this.strikeThrough = strikeThrough;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -697,13 +712,15 @@ public final class FontDef {
      * Sets the underline attribute for the font.
      *
      * @param underline the underline attribute to set, or null to unset it
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setUnderline(@Nullable Boolean underline) {
+    public FontDef setUnderline(@Nullable Boolean underline) {
         this.fontspec = null;
         this.cssStyle = null;
         this.underline = underline;
         this.hash = 0;
+        return this;
     }
 
     /**
@@ -719,13 +736,15 @@ public final class FontDef {
      * Sets the type attribute for the font.
      *
      * @param type the type attribute to set, or null to unset it
+     * @return this instance
      */
     @SuppressWarnings("ParameterHidesMemberVariable")
-    public void setType(@Nullable FontType type) {
+    public FontDef setType(@Nullable FontType type) {
         this.fontspec = null;
         this.cssStyle = null;
         this.type = type;
         this.hash = 0;
+        return this;
     }
 
     @Override
