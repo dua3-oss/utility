@@ -1,6 +1,8 @@
 package com.dua3.utility.ui;
 
 import com.dua3.utility.data.Color;
+import com.dua3.utility.ui.RichTextTableHelper.Border;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Renders geometry created by {@link RichTextTableHelper} using a toolkit-neutral graphics target.
@@ -28,16 +30,70 @@ public final class RichTextTableRenderer {
             }
         }
 
-        RichTextTableHelper.Presentation presentation = layout.table().presentation();
-        graphics.setStroke(presentation.borderColor(), presentation.borderWidth());
-        for (RichTextTableHelper.GridLine line : layout.gridLines()) {
-            graphics.strokeLine(line.x1(), line.y1(), line.x2(), line.y2());
-        }
+        renderGrid(graphics, layout);
 
         for (RichTextTableHelper.RowLayout row : layout.rows()) {
             for (RichTextTableHelper.CellLayout cell : row.cells()) {
                 RichTextRenderer.renderFragmentLines(graphics, cell.fragments());
             }
         }
+    }
+
+    private static void renderGrid(Graphics graphics, RichTextTableHelper.TableLayout layout) {
+        RichTextTableHelper.Presentation presentation = layout.table().presentation();
+        Border outer = presentation.outerBorder();
+        Border header = presentation.headerBorder();
+        float top = layout.bounds().yMin();
+        float bottom = layout.bounds().yMax();
+        float left = layout.bounds().xMin();
+        float right = layout.bounds().xMax();
+        float headerBottom = top;
+        for (RichTextTableHelper.RowLayout row : layout.rows()) {
+            if (!row.row().header()) {
+                break;
+            }
+            headerBottom = row.bounds().yMax();
+        }
+        boolean hasHeader = headerBottom > top;
+
+        Border active = null;
+        for (RichTextTableHelper.GridLine line : layout.gridLines()) {
+            float x = line.x1();
+            float y = line.y1();
+            Border border;
+            if (y == line.y2()) {
+                if (hasHeader && y == headerBottom) {
+                    border = presentation.headerSeparator();
+                } else if (y == top) {
+                    border = hasHeader ? header : outer;
+                } else {
+                    border = y == bottom ? outer : presentation.horizontalGrid();
+                }
+            } else if (x != left && x != right) {
+                border = presentation.verticalGrid();
+            } else if (hasHeader && !header.equals(outer)) {
+                active = strokeLine(graphics, active, header, x, y, x, headerBottom);
+                if (headerBottom < line.y2()) {
+                    active = strokeLine(graphics, active, outer, x, headerBottom, x, line.y2());
+                }
+                continue;
+            } else {
+                border = outer;
+            }
+            active = strokeLine(graphics, active, border, x, y, line.x2(), line.y2());
+        }
+    }
+
+    private static @Nullable Border strokeLine(
+            Graphics graphics, @Nullable Border active, Border border, float x1, float y1, float x2, float y2
+    ) {
+        if (border.width() <= 0.0f) {
+            return active;
+        }
+        if (!border.equals(active)) {
+            graphics.setStroke(border.color(), border.width());
+        }
+        graphics.strokeLine(x1, y1, x2, y2);
+        return border;
     }
 }

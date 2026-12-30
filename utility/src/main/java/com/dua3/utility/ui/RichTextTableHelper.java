@@ -40,13 +40,30 @@ public final class RichTextTableHelper {
     /** Attribute containing the column-alignment enum emitted by the document producer. */
     public static final String ATTRIBUTE_TABLE_COLUMN_ALIGNMENT = "table-column-alignment";
 
-    /** Style property containing a table border [Color]. */
+    /** Style property containing the cell fill {@link Color}, independent of run backgrounds. */
+    public static final String STYLE_ATTRIBUTE_CELL_BACKGROUND_COLOR = "markdown-table-cell-background-color";
+    /** Style property containing the outer border {@link Color}, also the default for all other edges. */
     public static final String STYLE_ATTRIBUTE_BORDER_COLOR = "markdown-table-border-color";
-    /** Style property containing a positive table border width as a [Number]. */
+    /** Style property containing the outer border width as a non-negative {@link Number}. */
     public static final String STYLE_ATTRIBUTE_BORDER_WIDTH = "markdown-table-border-width";
+    /** Style property containing the header border {@link Color}. */
+    public static final String STYLE_ATTRIBUTE_HEADER_BORDER_COLOR = "markdown-table-header-border-color";
+    /** Style property containing the header border width as a non-negative {@link Number}. */
+    public static final String STYLE_ATTRIBUTE_HEADER_BORDER_WIDTH = "markdown-table-header-border-width";
+    /** Style property containing the header separator {@link Color}. */
+    public static final String STYLE_ATTRIBUTE_HEADER_SEPARATOR_COLOR = "markdown-table-header-separator-color";
+    /** Style property containing the header separator width as a non-negative {@link Number}. */
+    public static final String STYLE_ATTRIBUTE_HEADER_SEPARATOR_WIDTH = "markdown-table-header-separator-width";
+    /** Style property containing the inner horizontal grid {@link Color}. */
+    public static final String STYLE_ATTRIBUTE_HORIZONTAL_GRID_COLOR = "markdown-table-horizontal-grid-color";
+    /** Style property containing the inner horizontal grid width as a non-negative {@link Number}. */
+    public static final String STYLE_ATTRIBUTE_HORIZONTAL_GRID_WIDTH = "markdown-table-horizontal-grid-width";
+    /** Style property containing the inner vertical grid {@link Color}. */
+    public static final String STYLE_ATTRIBUTE_VERTICAL_GRID_COLOR = "markdown-table-vertical-grid-color";
+    /** Style property containing the inner vertical grid width as a non-negative {@link Number}. */
+    public static final String STYLE_ATTRIBUTE_VERTICAL_GRID_WIDTH = "markdown-table-vertical-grid-width";
 
-    private static final Color DEFAULT_BORDER_COLOR = Color.GRAY;
-    private static final float DEFAULT_BORDER_WIDTH = 1.0f;
+    private static final Border DEFAULT_BORDER = new Border(Color.GRAY, 1.0f);
     /** Preferred lower bound for a column whose natural content is wider than this value. */
     public static final float DEFAULT_MINIMUM_COLUMN_WIDTH = 96.0f;
 
@@ -107,7 +124,7 @@ public final class RichTextTableHelper {
                             columnAlignment(attributes.get(ATTRIBUTE_TABLE_COLUMN_ALIGNMENT)),
                             start,
                             end,
-                            run.getFontDef().getBackgroundColor()
+                            cellBackgroundColor(run)
                     );
                 }
             }
@@ -117,6 +134,15 @@ public final class RichTextTableHelper {
             table.toTable(source, allowClipped).ifPresent(tables::add);
         }
         return List.copyOf(tables);
+    }
+
+    private static @Nullable Color cellBackgroundColor(Run run) {
+        for (Style style : run.getStyles().reversed()) {
+            if (style.get(STYLE_ATTRIBUTE_CELL_BACKGROUND_COLOR) instanceof Color color) {
+                return color;
+            }
+        }
+        return run.getFontDef().getBackgroundColor();
     }
 
     /**
@@ -733,29 +759,40 @@ public final class RichTextTableHelper {
     }
 
     private static Presentation presentation(RichText source) {
-        Color color = DEFAULT_BORDER_COLOR;
-        float width = DEFAULT_BORDER_WIDTH;
+        Border outer = border(source, STYLE_ATTRIBUTE_BORDER_COLOR, STYLE_ATTRIBUTE_BORDER_WIDTH, DEFAULT_BORDER);
+        return new Presentation(
+                outer,
+                border(source, STYLE_ATTRIBUTE_HEADER_BORDER_COLOR, STYLE_ATTRIBUTE_HEADER_BORDER_WIDTH, outer),
+                border(source, STYLE_ATTRIBUTE_HEADER_SEPARATOR_COLOR, STYLE_ATTRIBUTE_HEADER_SEPARATOR_WIDTH, outer),
+                border(source, STYLE_ATTRIBUTE_HORIZONTAL_GRID_COLOR, STYLE_ATTRIBUTE_HORIZONTAL_GRID_WIDTH, outer),
+                border(source, STYLE_ATTRIBUTE_VERTICAL_GRID_COLOR, STYLE_ATTRIBUTE_VERTICAL_GRID_WIDTH, outer)
+        );
+    }
+
+    private static Border border(RichText source, String colorKey, String widthKey, Border fallback) {
+        Color color = fallback.color();
+        float width = fallback.width();
         boolean colorFound = false;
         boolean widthFound = false;
         for (Run run : source) {
             for (Style style : run.getStyles()) {
-                if (!colorFound && style.get(STYLE_ATTRIBUTE_BORDER_COLOR) instanceof Color borderColor) {
+                if (!colorFound && style.get(colorKey) instanceof Color borderColor) {
                     color = borderColor;
                     colorFound = true;
                 }
-                if (!widthFound && style.get(STYLE_ATTRIBUTE_BORDER_WIDTH) instanceof Number number) {
+                if (!widthFound && style.get(widthKey) instanceof Number number) {
                     float borderWidth = number.floatValue();
-                    if (Float.isFinite(borderWidth) && borderWidth > 0.0f) {
+                    if (Float.isFinite(borderWidth) && borderWidth >= 0.0f) {
                         width = borderWidth;
                         widthFound = true;
                     }
                 }
-            }
-            if (colorFound && widthFound) {
-                break;
+                if (colorFound && widthFound) {
+                    return new Border(color, width);
+                }
             }
         }
-        return new Presentation(color, width);
+        return colorFound || widthFound ? new Border(color, width) : fallback;
     }
 
     /**
@@ -780,12 +817,48 @@ public final class RichTextTableHelper {
     public record InlineTable(Table table) {}
 
     /**
-     * Renderer-facing visual settings attached to a table's rich-text styles.
+     * The stroke used for one kind of table edge.
      *
-     * @param borderColor the border {@link Color}
-     * @param borderWidth the border width
+     * @param color the stroke color
+     * @param width the stroke width in pixels; zero disables the edge
      */
-    public record Presentation(Color borderColor, float borderWidth) {}
+    public record Border(Color color, float width) {}
+
+    /**
+     * Renderer-facing visual settings attached to a table's rich-text styles.
+     * Missing color or width overrides for individual edges inherit the corresponding outer border value.
+     *
+     * @param outerBorder the outer border except where the header borders replace it
+     * @param headerBorder the top and sides of the header
+     * @param headerSeparator the line below the header, including the bottom edge of a header-only table
+     * @param horizontalGrid the inner horizontal lines other than the header separator
+     * @param verticalGrid the inner vertical lines
+     */
+    public record Presentation(Border outerBorder, Border headerBorder, Border headerSeparator, Border horizontalGrid, Border verticalGrid) {
+        /**
+         * Creates a presentation that uses one stroke for all table edges.
+         *
+         * @param borderColor the border color
+         * @param borderWidth the border width in pixels
+         */
+        public Presentation(Color borderColor, float borderWidth) {
+            this(new Border(borderColor, borderWidth));
+        }
+
+        private Presentation(Border border) {
+            this(border, border, border, border, border);
+        }
+
+        /** @return the outer border color */
+        public Color borderColor() {
+            return outerBorder.color();
+        }
+
+        /** @return the outer border width in pixels */
+        public float borderWidth() {
+            return outerBorder.width();
+        }
+    }
 
     /**
      * A complete table and the source range it occupies.

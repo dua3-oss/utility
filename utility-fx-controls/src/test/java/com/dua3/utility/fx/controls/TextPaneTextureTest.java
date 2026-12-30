@@ -1,5 +1,8 @@
 package com.dua3.utility.fx.controls;
 
+import com.dua3.utility.data.Color;
+import com.dua3.utility.text.RichTextBuilder;
+import com.dua3.utility.text.Style;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -110,6 +114,36 @@ class TextPaneTextureTest extends FxTestBase {
                 assertTrue(background.getWidth() * scale <= TiledCanvas.MAX_TEXTURE_SIZE);
                 assertTrue(background.getHeight() * scale <= TiledCanvas.MAX_TEXTURE_SIZE);
             }
+        });
+    }
+
+    @Test
+    void innerBlockDecorationOverridesOuterBorderWidth() throws Exception {
+        runOnFxThreadAndWait(() -> {
+            var outer = Style.create("outer", Map.of(Style.BLOCK_BACKGROUND_COLOR, Color.WHITE,
+                    Style.BLOCK_BORDER_COLOR, Color.BLACK, Style.BLOCK_BORDER_WIDTH, 0.0f));
+            var inner = Style.create("inner", Map.of(Style.BLOCK_BACKGROUND_COLOR, Color.WHITE,
+                    Style.BLOCK_BORDER_COLOR, Color.valueOf("#ff00ff"), Style.BLOCK_BORDER_WIDTH, 4.0f, Style.BLOCK_PADDING, 8.0f));
+            var text = new RichTextBuilder();
+            text.push(outer).push(inner).append("Inner block").pop(inner).pop(outer);
+            TextPane pane = new TextPane(text.toRichText());
+            StackPane root = new StackPane(pane);
+            new Scene(root, 320, 160);
+            root.applyCss();
+            root.layout();
+
+            assertTrue(canvases(pane).anyMatch(canvas -> {
+                var snapshot = canvas.snapshot(null, null);
+                var pixels = snapshot.getPixelReader();
+                for (int y = 0; y < snapshot.getHeight(); y++) {
+                    for (int x = 0; x < snapshot.getWidth(); x++) {
+                        if (pixels.getArgb(x, y) == 0xffff00ff) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }), "The inner block must render a magenta border even though the outer block has no border");
         });
     }
 

@@ -1,6 +1,9 @@
 package com.dua3.utility.ui;
 
+import com.dua3.utility.data.Color;
 import com.dua3.utility.text.FragmentedText;
+import com.dua3.utility.text.Run;
+import com.dua3.utility.text.Style;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -39,6 +42,23 @@ public final class RichTextRenderer {
             List<List<FragmentedText.Fragment>> lines,
             Predicate<FragmentedText.Fragment> excludedFromBaseline
     ) {
+        renderFragmentLines(graphics, lines, excludedFromBaseline, 1.0f);
+    }
+
+    /**
+     * Renders fragment lines and scales inline border widths to the display.
+     *
+     * @param graphics graphics target
+     * @param lines fragmented lines
+     * @param excludedFromBaseline predicate selecting fragments to exclude from baseline computation
+     * @param displayScale logical-to-display scale
+     */
+    public static void renderFragmentLines(
+            Graphics graphics,
+            List<List<FragmentedText.Fragment>> lines,
+            Predicate<FragmentedText.Fragment> excludedFromBaseline,
+            float displayScale
+    ) {
         for (List<FragmentedText.Fragment> line : lines) {
             double lineBaseline = line.stream()
                     .filter(excludedFromBaseline.negate())
@@ -58,6 +78,26 @@ public final class RichTextRenderer {
                         HAnchor.LEFT,
                         VAnchor.BASELINE
                 );
+                if (!excludedFromBaseline.test(fragment)) {
+                    renderInlineBorder(graphics, fragment, displayScale);
+                }
+            }
+        }
+    }
+
+    private static void renderInlineBorder(Graphics graphics, FragmentedText.Fragment fragment, float displayScale) {
+        if (!(fragment.text() instanceof Run run)) {
+            return;
+        }
+        for (Style style : run.getStyles().reversed()) {
+            if (style.get("inline-border-width") instanceof Number width
+                    && style.get("inline-border-color") instanceof Color color) {
+                float w = Math.min(width.floatValue() * displayScale, Math.min(fragment.w(), fragment.h()));
+                if (Float.isFinite(w) && w > 0.0f) {
+                    graphics.setStroke(color, w);
+                    graphics.strokeRect(fragment.x() + w / 2, fragment.y() + w / 2, fragment.w() - w, fragment.h() - w);
+                }
+                return;
             }
         }
     }

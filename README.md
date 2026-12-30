@@ -244,6 +244,7 @@ could not be loaded.
 ## 26.2.3 (in development)
 
 - fix links not working inside markdown tables
+- add rich-text border and table grid styling to RichTextTableRenderer
 
 ## 26.2.2
 

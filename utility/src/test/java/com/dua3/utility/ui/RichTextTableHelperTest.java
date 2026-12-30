@@ -55,6 +55,34 @@ class RichTextTableHelperTest {
     }
 
     @Test
+    void resolvesPartialBorderOverridesAndIgnoresInvalidWidths() {
+        Style headerStyle = Style.create("header", Map.of(
+                RichTextTableHelper.STYLE_ATTRIBUTE_HEADER_BORDER_COLOR, Color.BLUE,
+                RichTextTableHelper.STYLE_ATTRIBUTE_HEADER_BORDER_WIDTH, -1,
+                RichTextTableHelper.STYLE_ATTRIBUTE_HORIZONTAL_GRID_WIDTH, Double.POSITIVE_INFINITY
+        ));
+        Style bodyStyle = Style.create("body", Map.of(
+                RichTextTableHelper.STYLE_ATTRIBUTE_HEADER_BORDER_WIDTH, 4,
+                RichTextTableHelper.STYLE_ATTRIBUTE_VERTICAL_GRID_WIDTH, 0
+        ));
+        RichTextBuilder builder = new RichTextBuilder();
+        appendCell(builder, 7, 0, true, 0, "LEFT", "Title", headerStyle);
+        appendRowEnd(builder, 7, 0, true);
+        appendCell(builder, 7, 1, false, 0, "LEFT", "Value", bodyStyle);
+        appendRowEnd(builder, 7, 1, false);
+
+        var presentation = RichTextTableHelper.tables(builder.toRichText()).getFirst().presentation();
+        var outer = new RichTextTableHelper.Border(Color.DARKCYAN, 2.5f);
+        assertEquals(outer, presentation.outerBorder());
+        assertEquals(Color.DARKCYAN, presentation.borderColor());
+        assertEquals(2.5f, presentation.borderWidth());
+        assertEquals(new RichTextTableHelper.Border(Color.BLUE, 4.0f), presentation.headerBorder());
+        assertEquals(outer, presentation.headerSeparator());
+        assertEquals(outer, presentation.horizontalGrid());
+        assertEquals(new RichTextTableHelper.Border(Color.DARKCYAN, 0.0f), presentation.verticalGrid());
+    }
+
+    @Test
     void ignoresIncompleteTableFragments() {
         RichTextBuilder builder = new RichTextBuilder();
         appendCell(builder, 9, 0, true, 0, "LEFT", "incomplete");

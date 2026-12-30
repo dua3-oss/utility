@@ -892,7 +892,7 @@ public class TextPane extends Control implements RichTextPane {
                 STYLE_ATTRIBUTE_INLINE_LEADING_WIDTH,
                 (run, runFont) -> {
                     Node node = createInlineNode(run, displayScale, availableWidth, wrapText);
-                    applyInlineNodeFont(node, runFont);
+                    applyInlineNodeFont(node, runFont, run);
                     return node;
                 },
                 TextPane::measureNodeWidth,
@@ -935,7 +935,7 @@ public class TextPane extends Control implements RichTextPane {
                     if (fragment.text() instanceof Run run) {
                         Node node = createInlineNode(run, displayScale, availableWidth, wrapText);
                         if (node != null) {
-                            applyInlineNodeFont(node, fragment.font());
+                            applyInlineNodeFont(node, fragment.font(), run);
                             VAnchor vAnchor = getInlineNodeVAnchor(run);
                             double descent = getInlineNodeDescent(run, displayScale);
                             placements.add(new InlineControlPlacement(
@@ -1180,9 +1180,20 @@ public class TextPane extends Control implements RichTextPane {
         }
     }
 
-    private static void applyInlineNodeFont(@Nullable Node node, Font font) {
+    private static void applyInlineNodeFont(@Nullable Node node, Font font, Run run) {
         switch (node) {
             case TableNode tableNode -> tableNode.setTableFont(font);
+            case Hyperlink link when run.getStyles().stream().anyMatch(style -> style.name().equals("markdown-link")) -> {
+                link.setFont(FxFontUtil.getInstance().convert(font));
+                // The canvas fragment may be transparent so that only the control draws the text.
+                for (Style style : run.getStyles().reversed()) {
+                    if (style != RichTextPaneLayoutHelper.STYLE_INVISIBLE_TEXT && style.get(Style.COLOR) instanceof Color color) {
+                        link.setTextFill(FxUtil.convert(color));
+                        break;
+                    }
+                }
+                link.setUnderline(font.isUnderline());
+            }
             case Labeled labeled -> labeled.setFont(FxFontUtil.getInstance().convert(font));
             case null, default -> {/* do nothing */}
         }
@@ -1207,7 +1218,7 @@ public class TextPane extends Control implements RichTextPane {
                 Function<String, ?> fn = (Function<String, ?>) f;
                 Node node = toFxInlineNode(fn.apply(text), style, displayScale, availableWidth, wrapText);
                 if (node != null) {
-                    return node;
+                    return withImageBorder(node, run, displayScale);
                 }
             }
 
@@ -1215,10 +1226,32 @@ public class TextPane extends Control implements RichTextPane {
                     style.get(RichTextBuilderExtBase.STYLE_ATTRIBUTE_INLINE_NODE), style, displayScale, availableWidth, wrapText
             );
             if (node != null) {
-                return node;
+                return withImageBorder(node, run, displayScale);
             }
         }
         return null;
+    }
+
+    private static Node withImageBorder(Node node, Run run, double displayScale) {
+        if (node instanceof ImageView imageView) {
+            for (Style style : run.getStyles().reversed()) {
+                if (style.get("inline-image-border-color") instanceof Color color) {
+                    double width = getPositiveStyleValue(style, "inline-image-border-width") * displayScale;
+                    if (Double.isFinite(width)) {
+                        var bounds = imageView.getLayoutBounds();
+                        Rectangle border = new Rectangle(bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight());
+                        border.setFill(null);
+                        border.setStroke(FxUtil.convert(color));
+                        border.setStrokeWidth(width);
+                        border.setStrokeType(javafx.scene.shape.StrokeType.INSIDE);
+                        border.setMouseTransparent(true);
+                        return new Group(imageView, border);
+                    }
+                    break;
+                }
+            }
+        }
+        return node;
     }
 
     private static String inlineText(Run run) {
@@ -2811,7 +2844,7 @@ public class TextPane extends Control implements RichTextPane {
                     renderBlockDecoration(graphics, area, (float) layout.width(), displayScale);
                 }
                 var lines = layout.renderLines().stream().filter(line -> lineIntersectsTile(line, tile)).toList();
-                RichTextRenderer.renderFragmentLines(graphics, lines, TextPaneSkin::isInvisibleInlinePlaceholder);
+                RichTextRenderer.renderFragmentLines(graphics, lines, TextPaneSkin::isInvisibleInlinePlaceholder, (float) displayScale);
             });
         }
 
@@ -2969,8 +3002,10 @@ public class TextPane extends Control implements RichTextPane {
 
             graphics.setFill(decoration.backgroundColor());
             graphics.fillRect(x, y, width, height);
-            graphics.setStroke(decoration.borderColor(), (float) (decoration.borderWidth() * displayScale));
-            graphics.strokeRect(x, y, width, height);
+            if (decoration.borderWidth() > 0.0f) {
+                graphics.setStroke(decoration.borderColor(), (float) (decoration.borderWidth() * displayScale));
+                graphics.strokeRect(x, y, width, height);
+            }
         }
 
         private static @Nullable BlockDecorationData blockDecorationData(List<FragmentedText.Fragment> line) {
@@ -3047,8 +3082,8 @@ public class TextPane extends Control implements RichTextPane {
         private static @Nullable BlockDecoration blockDecoration(Run run) {
             Color backgroundColor = null;
             Color borderColor = null;
-            float borderWidth = 1.0f;
-            float padding = 0.0f;
+            Float borderWidth = null;
+            Float padding = null;
             for (int i = run.getStyles().size() - 1; i >= 0; i--) {
                 Style style = run.getStyles().get(i);
                 if (backgroundColor == null && style.get(Style.BLOCK_BACKGROUND_COLOR) instanceof Color color) {
@@ -3057,18 +3092,18 @@ public class TextPane extends Control implements RichTextPane {
                 if (borderColor == null && style.get(Style.BLOCK_BORDER_COLOR) instanceof Color color) {
                     borderColor = color;
                 }
-                if (style.get(Style.BLOCK_BORDER_WIDTH) instanceof Number value) {
+                if (borderWidth == null && style.get(Style.BLOCK_BORDER_WIDTH) instanceof Number value) {
                     borderWidth = Math.max(0.0f, value.floatValue());
                 }
-                if (style.get(Style.BLOCK_PADDING) instanceof Number value) {
+                if (padding == null && style.get(Style.BLOCK_PADDING) instanceof Number value) {
                     padding = Math.max(0.0f, value.floatValue());
                 }
             }
             return backgroundColor == null ? null : new BlockDecoration(
                     backgroundColor,
                     borderColor == null ? backgroundColor : borderColor,
-                    borderWidth,
-                    padding
+                    borderWidth == null ? 1.0f : borderWidth,
+                    padding == null ? 0.0f : padding
             );
         }
 
@@ -3289,18 +3324,17 @@ public class TextPane extends Control implements RichTextPane {
             for (InlineControlPlacement placement : layout.placements()) {
                 if (placement.node() instanceof TableNode tableNode) {
                     Bounds bounds = tableNode.getBoundsInParent();
-                    if (bounds.getMaxY() <= top || bounds.getMinY() >= bottom) {
-                        continue;
-                    }
-                    var table = tableNode.tableLayout().table();
-                    for (var highlight : sourceRanges.tailMap(table.start(), false).values()) {
-                        if (highlight.range().getStart() >= table.end()) {
-                            break;
-                        }
-                        for (var cell : RichTextTableHelper.selectionBounds(tableNode.tableLayout(),
-                                highlight.range().getStart(), highlight.range().getEnd())) {
-                            addRangeMarker(layer, new Rectangle(bounds.getMinX() + cell.x(), bounds.getMinY() + cell.y(),
-                                    Math.max(1.0, cell.width()), Math.max(1.0, cell.height())), highlight.fill());
+                    if (bottom > bounds.getMinY() && bounds.getMaxY() > top) {
+                        var table = tableNode.tableLayout().table();
+                        for (var highlight : sourceRanges.tailMap(table.start(), false).values()) {
+                            if (highlight.range().getStart() >= table.end()) {
+                                break;
+                            }
+                            for (var cell : RichTextTableHelper.selectionBounds(tableNode.tableLayout(),
+                                    highlight.range().getStart(), highlight.range().getEnd())) {
+                                addRangeMarker(layer, new Rectangle(bounds.getMinX() + cell.x(), bounds.getMinY() + cell.y(),
+                                        Math.max(1.0, cell.width()), Math.max(1.0, cell.height())), highlight.fill());
+                            }
                         }
                     }
                 } else {
