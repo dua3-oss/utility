@@ -282,7 +282,18 @@ public record Rectangle2f(float x, float y, float width, float height) {
      * @return {@code true} if the rectangle contains the point, otherwise {@code false}
      */
     public boolean contains(Vector2f p) {
-        return x <= p.x() && p.x() <= x + width && y <= p.y() && p.y() <= y + height;
+        return contains(p.x(), p.y());
+    }
+
+    /**
+     * Determines if the specified point is contained within the rectangle.
+     *
+     * @param px the x-coordinate of the point to check
+     * @param py the y-coordinate of the point to check
+     * @return {@code true} if the rectangle contains the point, otherwise {@code false}
+     */
+    public boolean contains(float px, float py) {
+        return x <= px && px <= x + width && y <= py && py <= y + height;
     }
 
     /**
