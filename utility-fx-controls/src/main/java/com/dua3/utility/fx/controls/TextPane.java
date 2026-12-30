@@ -53,6 +53,7 @@ import javafx.css.converter.PaintConverter;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -125,6 +126,9 @@ import java.util.function.Function;
  */
 @SuppressWarnings({"NumericCastThatLosesPrecision", "java:S110", "java:S6878"})
 public class TextPane extends Control implements RichTextPane {
+    /** Style attribute containing the URI of a hyperlink rendered as text in a table cell. */
+    public static final String STYLE_ATTRIBUTE_TABLE_LINK_TARGET = "com.dua3.utility.fx.controls.TextPane.tableLinkTarget";
+
     private static final Logger LOG = LogManager.getLogger(TextPane.class);
     private List<TextHighlight> textHighlights = List.of();
 
@@ -609,6 +613,24 @@ public class TextPane extends Control implements RichTextPane {
             }
         }
         return OptionalInt.empty();
+    }
+
+    /**
+     * Dispatches a primary click on a table link to this pane's hyperlink handler.
+     * A viewer that intercepts mouse clicks for selection can call this before consuming the event.
+     *
+     * @param event the click to test in scene coordinates
+     * @return whether a link was followed
+     */
+    public final boolean followTableLink(MouseEvent event) {
+        if (event.getEventType() != MouseEvent.MOUSE_CLICKED || event.getButton() != MouseButton.PRIMARY
+                || event.getClickCount() != 1 || !event.isStillSincePress() || event.isShiftDown()
+                || !(getSkin() instanceof TextPaneSkin skin)) {
+            return false;
+        }
+        var target = skin.tableHyperlinkAt(event.getSceneX(), event.getSceneY());
+        target.ifPresent(getHyperlinkHandler());
+        return target.isPresent();
     }
 
     void processSelectableMousePressed(MouseEvent event) {
@@ -1289,6 +1311,7 @@ public class TextPane extends Control implements RichTextPane {
             this.table = table;
             this.availableWidth = availableWidth;
             getChildren().add(canvas);
+            setOnMouseMoved(event -> setCursor(hyperlinkAt(event.getX(), event.getY()).isPresent() ? Cursor.HAND : null));
         }
 
         private void setTableFont(Font font) {
@@ -1339,6 +1362,25 @@ public class TextPane extends Control implements RichTextPane {
 
         private OptionalInt sourcePositionForPoint(double x, double y) {
             return RichTextTableHelper.sourcePositionForPoint(tableLayout(), (float) x, (float) y, FONT_UTIL);
+        }
+
+        private Optional<URI> hyperlinkAt(double x, double y) {
+            return tableLayout().getCellLayoutAt((float) x, (float) y).map(cell -> {
+                for (var line : cell.fragments()) {
+                    for (var fragment : line) {
+                        if (fragment.x() <= x && x < fragment.x() + fragment.w()
+                                && fragment.y() <= y && y < fragment.y() + fragment.h()
+                                && fragment.text() instanceof Run run) {
+                            for (Style style : run.getStyles().reversed()) {
+                                if (style.get(STYLE_ATTRIBUTE_TABLE_LINK_TARGET) instanceof URI uri) {
+                                    return uri;
+                                }
+                            }
+                        }
+                    }
+                }
+                return null;
+            });
         }
     }
 
@@ -1775,6 +1817,11 @@ public class TextPane extends Control implements RichTextPane {
             contentPane.getChildren().setAll(contentBackground, canvas, inlineLayer, highlightLayer, selectionLayer, caretLayer);
             contentPane.setMinSize(0.0, 0.0);
             contentPane.setPrefSize(0.0, 0.0);
+            contentPane.addEventFilter(MouseEvent.MOUSE_CLICKED, event -> {
+                if (control.followTableLink(event)) {
+                    event.consume();
+                }
+            });
 
             scrollPane.setFitToWidth(control.isWrapText());
             scrollPane.setHbarPolicy(control.isWrapText() ? ScrollPane.ScrollBarPolicy.NEVER : ScrollPane.ScrollBarPolicy.AS_NEEDED);
@@ -2680,6 +2727,18 @@ public class TextPane extends Control implements RichTextPane {
             lastWrapText = wrapText;
         }
 
+        private Optional<URI> tableHyperlinkAt(double sceneX, double sceneY) {
+            for (Node node : inlineLayer.getChildren()) {
+                if (node instanceof TableNode tableNode) {
+                    Point2D point = tableNode.sceneToLocal(sceneX, sceneY);
+                    if (tableNode.contains(point)) {
+                        return tableNode.hyperlinkAt(point.getX(), point.getY());
+                    }
+                }
+            }
+            return Optional.empty();
+        }
+
         private double getAvailableWidth() {
             TextPane control = getSkinnable();
             Bounds vp = scrollPane.getViewportBounds();
@@ -3266,24 +3325,23 @@ public class TextPane extends Control implements RichTextPane {
                         break;
                     }
                     double lineHeight = markerLineHeight(line);
-                    if (lineTop + lineHeight <= top) {
-                        continue;
-                    }
-                    for (FragmentedText.Fragment fragment : line) {
-                        if (fragment.text() instanceof Run run && !RichTextPaneLayoutHelper.hasInlineNode(run)) {
-                            int fragStart = run.getStart();
-                            for (var highlight : layoutRanges.tailMap(fragStart, false).values()) {
-                                IndexRange range = highlight.range();
-                                if (range.getStart() >= run.getEnd()) {
-                                    break;
+                    if (lineTop + lineHeight > top) {
+                        for (FragmentedText.Fragment fragment : line) {
+                            if (fragment.text() instanceof Run run && !RichTextPaneLayoutHelper.hasInlineNode(run)) {
+                                int fragStart = run.getStart();
+                                for (var highlight : layoutRanges.tailMap(fragStart, false).values()) {
+                                    IndexRange range = highlight.range();
+                                    if (range.getStart() >= run.getEnd()) {
+                                        break;
+                                    }
+                                    int from = Math.max(range.getStart(), fragStart);
+                                    int to = Math.min(range.getEnd(), run.getEnd());
+                                    double x1 = fragment.x() + textWidth(fontUtil, run, from - fragStart, fragment.font());
+                                    double x2 = fragment.x() + (to == run.getEnd()
+                                            ? fragment.w() : textWidth(fontUtil, run, to - fragStart, fragment.font()));
+                                    addRangeMarker(layer, new Rectangle(Math.min(x1, x2), lineTop,
+                                            Math.max(1.0, Math.abs(x2 - x1)), lineHeight), highlight.fill());
                                 }
-                                int from = Math.max(range.getStart(), fragStart);
-                                int to = Math.min(range.getEnd(), run.getEnd());
-                                double x1 = fragment.x() + textWidth(fontUtil, run, from - fragStart, fragment.font());
-                                double x2 = fragment.x() + (to == run.getEnd()
-                                        ? fragment.w() : textWidth(fontUtil, run, to - fragStart, fragment.font()));
-                                addRangeMarker(layer, new Rectangle(Math.min(x1, x2), lineTop,
-                                        Math.max(1.0, Math.abs(x2 - x1)), lineHeight), highlight.fill());
                             }
                         }
                     }

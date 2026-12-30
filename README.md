@@ -241,6 +241,10 @@ could not be loaded.
 
 ## Changes
 
+## 26.2.3 (in development)
+
+- fix links not working inside markdown tables
+
 ## 26.2.2
 
 - add `BoundedVirtualExecutorService`, a virtual-thread executor with bounded task admission and safe permit handling
