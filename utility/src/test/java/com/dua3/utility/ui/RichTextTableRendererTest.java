@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RichTextTableRendererTest {
 
@@ -23,32 +23,41 @@ class RichTextTableRendererTest {
 
     @Test
     void testRenderTable() {
+        List<List<String>> rows = List.of(
+                List.of("Name", "Color", "Size"),
+                List.of("Apple", "Red", "Small"),
+                List.of("Pear", "Green", "Medium"),
+                List.of("Plum", "Purple", "Tiny")
+        );
+        Style background = Style.create("bg", Map.of(Style.BACKGROUND_COLOR, Color.YELLOW));
         RichTextBuilder builder = new RichTextBuilder();
         builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ID, 1);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ROW, 0);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER, true);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN, 0);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT, "LEFT");
-        builder.push(Style.create("bg", Map.of(Style.BACKGROUND_COLOR, Color.YELLOW)));
-        builder.append("Header").append('\t');
-        builder.pop(Style.create("bg", Map.of(Style.BACKGROUND_COLOR, Color.YELLOW)));
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT);
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN);
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER);
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ROW);
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ID);
-
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ID, 1);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ROW, 0);
-        builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER, true);
-        builder.append('\n');
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER);
-        builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ROW);
+        for (int row = 0; row < rows.size(); row++) {
+            builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_ROW, row);
+            builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER, row == 0);
+            List<String> cells = rows.get(row);
+            for (int column = 0; column < cells.size(); column++) {
+                builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN, column);
+                builder.push(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT, "LEFT");
+                if (row == 0 && column == 0) {
+                    builder.push(background);
+                }
+                builder.append(cells.get(column)).append('\t');
+                if (row == 0 && column == 0) {
+                    builder.pop(background);
+                }
+                builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN_ALIGNMENT);
+                builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_COLUMN);
+            }
+            builder.append('\n');
+            builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_HEADER);
+            builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ROW);
+        }
         builder.pop(RichTextTableHelper.ATTRIBUTE_TABLE_ID);
 
         RichText text = builder.toRichText();
         List<RichTextTableHelper.Table> tables = RichTextTableHelper.tables(text);
-        assertFalse(tables.isEmpty());
+        assertEquals(1, tables.size());
 
         Font font = FontUtil.getInstance().getDefaultFont();
         RichTextTableHelper.TableLayout layout = RichTextTableHelper.layout(
@@ -85,8 +94,8 @@ class RichTextTableRendererTest {
         RichTextTableRenderer.render(graphics, layout);
 
         assertFalse(filledRects.isEmpty(), "Background color should be filled");
-        assertFalse(strokedLines.isEmpty(), "Grid lines should be stroked");
-        assertFalse(renderedTexts.isEmpty(), "Cell text should be rendered");
-        assertTrue(renderedTexts.contains("Header"));
+        assertEquals(9, strokedLines.size(), "The grid should have four vertical and five horizontal lines");
+        assertEquals(rows.stream().flatMap(List::stream).toList(), renderedTexts,
+                "Every cell should be rendered in row order");
     }
 }

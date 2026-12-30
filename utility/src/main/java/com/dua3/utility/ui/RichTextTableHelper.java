@@ -477,7 +477,7 @@ public final class RichTextTableHelper {
         float[] widths = new float[columnCount];
         for (Row row : table.rows()) {
             for (Cell cell : row.cells()) {
-                FragmentedText fragments = fragments(cell.text(), fontUtil, font, Float.MAX_VALUE, false, cell.alignment());
+                FragmentedText fragments = fragments(cell.text(), fontUtil, font, Float.MAX_VALUE, false, ColumnAlignment.LEFT);
                 widths[cell.column()] = Math.max(widths[cell.column()], fragments.actualWidth());
             }
         }
@@ -612,7 +612,7 @@ public final class RichTextTableHelper {
                                     font,
                                     Float.MAX_VALUE,
                                     false,
-                                    cell.alignment()
+                                    ColumnAlignment.LEFT
                             );
                             widths[cell.column()] = Math.max(widths[cell.column()], segment.actualWidth());
                         }
@@ -836,7 +836,68 @@ public final class RichTextTableHelper {
      * @param rows the rows of the table
      * @param gridLines the grid lines of the table
      */
-    public record TableLayout(Table table, Rectangle2f bounds, List<RowLayout> rows, List<GridLine> gridLines) {}
+    public record TableLayout(Table table, Rectangle2f bounds, List<RowLayout> rows, List<GridLine> gridLines) {
+
+        @SuppressWarnings("MissingJavadoc")
+        public TableLayout {
+            float y = Float.NEGATIVE_INFINITY;
+            for (var row : rows) {
+                float rowY = row.bounds().y();
+                if (rowY < y) {
+                    throw new IllegalArgumentException("rows must be sorted by y");
+                }
+                y = rowY;
+
+                float x = row.bounds().x();
+                float xMax = row.bounds().xMax();
+                float yMax = row.bounds().yMax();
+                for (var cell : row.cells()) {
+                    float cellX = cell.bounds().x();
+                    if (cellX < x || cellX > xMax || cell.bounds().yMin() < y || cell.bounds().yMax() > yMax) {
+                        throw new IllegalArgumentException("cells must be sorted by x and their bounds lie within the row bounds");
+                    }
+                    x = cellX;
+                }
+            }
+        }
+
+        /**
+         * Get the row layout at the given y coordinate.
+         *
+         * @param y the y-coordinate
+         * @return an {@link Optional} containing the row layout at the given y coordinate, or an empty {@link Optional} if no row layout is found
+         */
+        public Optional<RowLayout> getRowLayoutAt(float y) {
+            for (var row : rows) {
+                Rectangle2f rowBounds = row.bounds();
+                if (y < rowBounds.yMin()) {
+                    break;
+                }
+                if (y <= rowBounds.yMax()) {
+                    return Optional.of(row);
+                }
+            }
+            return Optional.empty();
+        }
+
+        /**
+         * Get the cell layout at the given x and y coordinates.
+         *
+         * @param x the x-coordinate
+         * @param y the y-coordinate
+         * @return an {@link Optional} containing the cell layout at the given x and y coordinates, or an empty {@link Optional} if no cell layout is found
+         */
+        public Optional<CellLayout> getCellLayoutAt(float x, float y) {
+            return getRowLayoutAt(y).map(row -> {
+                for (var cell : row.cells) {
+                    if (cell.bounds().contains(x, y)) {
+                        return cell;
+                    }
+                }
+                return null;
+            });
+        }
+    }
 
     /**
      *  A positioned table row.

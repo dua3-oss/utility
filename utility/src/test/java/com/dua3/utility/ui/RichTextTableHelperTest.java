@@ -1,6 +1,7 @@
 package com.dua3.utility.ui;
 
 import com.dua3.utility.data.Color;
+import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.text.Font;
 import com.dua3.utility.text.FontUtil;
 import com.dua3.utility.text.RichText;
@@ -10,8 +11,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -117,6 +120,73 @@ class RichTextTableHelperTest {
 
         RichTextTableHelper.CellLayout value = layout.rows().getFirst().cells().get(1);
         assertEquals(title.bounds().x() + title.bounds().width(), value.bounds().x());
+    }
+
+    @Test
+    void getRowLayoutAtFindsRowsAndRejectsOutsideCoordinates() {
+        var layout = tableLayout();
+
+        for (var row : layout.rows()) {
+            float y = row.bounds().yMin() + row.bounds().height() / 2;
+            assertEquals(Optional.of(row), layout.getRowLayoutAt(y), "Row at y=" + y);
+        }
+        assertEquals(Optional.of(layout.rows().getFirst()), layout.getRowLayoutAt(layout.bounds().yMin()));
+        assertEquals(Optional.of(layout.rows().getLast()), layout.getRowLayoutAt(layout.bounds().yMax()));
+        assertEquals(Optional.empty(), layout.getRowLayoutAt(layout.bounds().yMin() - 1.0f));
+        assertEquals(Optional.empty(), layout.getRowLayoutAt(layout.bounds().yMax() + 1.0f));
+    }
+
+    @Test
+    void getCellLayoutAtFindsEachCellByItsCoordinates() {
+        var layout = tableLayout();
+
+        for (var row : layout.rows()) {
+            for (var cell : row.cells()) {
+                float x = cell.bounds().xMin() + cell.bounds().width() / 2;
+                float y = cell.bounds().yMin() + cell.bounds().height() / 2;
+                assertEquals(Optional.of(cell), layout.getCellLayoutAt(x, y), "Cell at (" + x + ", " + y + ")");
+            }
+        }
+    }
+
+    @Test
+    void getCellLayoutAtRejectsPointsOutsideTheTable() {
+        var layout = tableLayout();
+        var bounds = layout.bounds();
+        var row = layout.rows().get(1);
+        float x = bounds.xMin() + bounds.width() / 2;
+        float y = row.bounds().yMin() + row.bounds().height() / 2;
+
+        assertAll(
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(bounds.xMin() - 1.0f, y), "Left of table"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(bounds.xMax() + 1.0f, y), "Right of table"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(x, bounds.yMin() - 1.0f), "Above table"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(x, bounds.yMax() + 1.0f), "Below table")
+        );
+    }
+
+    @Test
+    void getCellLayoutAtRejectsUnusedSpaceWithinARow() {
+        var builder = new RichTextBuilder();
+        appendCell(builder, 7, 0, true, 0, "LEFT", "A");
+        appendRowEnd(builder, 7, 0, true);
+        var table = RichTextTableHelper.tables(builder.toRichText()).getFirst();
+        var sourceRow = table.rows().getFirst();
+        var rowBounds = new Rectangle2f(0, 0, 20, 10);
+        var cellBounds = new Rectangle2f(2, 3, 4, 5);
+        var cell = new RichTextTableHelper.CellLayout(
+                sourceRow.cells().getFirst(), cellBounds, cellBounds, List.of(), Color.YELLOW
+        );
+        var row = new RichTextTableHelper.RowLayout(sourceRow, rowBounds, List.of(cell));
+        var layout = new RichTextTableHelper.TableLayout(table, rowBounds, List.of(row), List.of());
+
+        assertAll(
+                () -> assertEquals(Optional.of(cell), layout.getCellLayoutAt(4, 5), "Inside cell"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(1, 5), "Left of cell"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(7, 5), "Right of cell"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(4, 2), "Above cell"),
+                () -> assertEquals(Optional.empty(), layout.getCellLayoutAt(4, 9), "Below cell")
+        );
     }
 
     @Test
@@ -237,6 +307,13 @@ class RichTextTableHelperTest {
         RichTextTableHelper.CellLayout last = layout.rows().getLast().cells().getLast();
         int newline = layout.rows().getLast().row().end() - 1;
         assertEquals(List.of(last.bounds()), RichTextTableHelper.selectionBounds(layout, newline, newline + 1));
+    }
+
+    private static RichTextTableHelper.TableLayout tableLayout() {
+        var fontUtil = FontUtil.getInstance();
+        return RichTextTableHelper.layout(
+                RichTextTableHelper.tables(tableText()).getFirst(), fontUtil, fontUtil.getDefaultFont(), 400.0f, true, 3.0f
+        );
     }
 
     private static RichText tableText() {
