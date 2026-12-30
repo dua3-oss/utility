@@ -890,8 +890,12 @@ public final class RichTextTableHelper {
         public Optional<CellLayout> getCellLayoutAt(float x, float y) {
             return getRowLayoutAt(y).map(row -> {
                 for (var cell : row.cells) {
-                    if (cell.bounds().contains(x, y)) {
-                        return cell;
+                    Rectangle2f cellBounds = cell.bounds();
+                    if (x < cellBounds.xMin()) {
+                        break;
+                    }
+                    if (x <= cellBounds.xMax()) {
+                        return cellBounds.yMin() <= y && y <= cellBounds.yMax() ? cell : null;
                     }
                 }
                 return null;
