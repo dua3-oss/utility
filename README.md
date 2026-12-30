@@ -241,8 +241,10 @@ could not be loaded.
 
 ## Changes
 
-## 26.2.3 (in development)
+## 27.0.0 (in development)
 
+- added Color.hsl()
+- FontDef.set...() returns `this` for method chaining
 - fix links not working inside markdown tables
 - add rich-text border and table grid styling to RichTextTableRenderer
 
