@@ -613,7 +613,6 @@ public class TextEditorPane extends TextPane implements InputControl<RichText>, 
      * @param enabled whether the control may be used
      */
     public final void setToolbarControlEnabled(ToolbarControl control, boolean enabled) {
-        Objects.requireNonNull(control);
         if (enabled) {
             disabledToolbarControls.remove(control);
         } else {

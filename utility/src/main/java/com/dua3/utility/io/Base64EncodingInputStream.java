@@ -36,8 +36,8 @@ public final class Base64EncodingInputStream extends InputStream {
      * @param encoder the Base64 encoder to use
      */
     public Base64EncodingInputStream(InputStream in, Base64.Encoder encoder) {
-        this.in = Objects.requireNonNull(in, "in must not be null");
-        this.encoder = Objects.requireNonNull(encoder, "encoder must not be null");
+        this.in = in;
+        this.encoder = encoder;
     }
 
     @Override

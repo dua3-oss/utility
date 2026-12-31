@@ -62,7 +62,7 @@ public class Cache<K, V> {
      * @param compute a function that computes the value for the given key if it is not already present in the cache
      */
     public Cache(ReferenceType type, KeyComparison keyComparison, Function<? super K, ? extends V> compute) {
-        this.keyComparison = Objects.requireNonNull(keyComparison);
+        this.keyComparison = keyComparison;
         this.compute = compute;
         this.newReference = switch (type) {
             case SOFT_REFERENCES -> SoftReference::new;
@@ -77,7 +77,6 @@ public class Cache<K, V> {
      * @return the value to which the specified key is mapped
      */
     public V get(K key) {
-        Objects.requireNonNull(key);
         if (keyComparison == KeyComparison.EQUALITY) {
             return get(key, key);
         }

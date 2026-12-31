@@ -19,7 +19,7 @@ final class BearerTokenAuthentication implements RestAuthentication {
     private @Nullable CompletableFuture<AccessToken> refresh;
 
     BearerTokenAuthentication(AccessTokenProvider tokenProvider) {
-        this.tokenProvider = Objects.requireNonNull(tokenProvider, "tokenProvider");
+        this.tokenProvider = tokenProvider;
     }
 
     @Override

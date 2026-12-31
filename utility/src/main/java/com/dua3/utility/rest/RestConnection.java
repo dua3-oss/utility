@@ -64,8 +64,8 @@ public final class RestConnection {
     private final RestAuthentication authentication;
 
     RestConnection(RestApi api, RestAuthentication authentication) {
-        this.api = Objects.requireNonNull(api, "api");
-        this.authentication = Objects.requireNonNull(authentication, "authentication");
+        this.api = api;
+        this.authentication = authentication;
     }
 
     /**

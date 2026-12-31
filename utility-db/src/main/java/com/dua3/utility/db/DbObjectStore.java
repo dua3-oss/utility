@@ -132,9 +132,9 @@ public class DbObjectStore implements ObjectStore {
 
         String rootStr = root.toString();
         this.root = rootStr.endsWith("/") ? root : URI.create(rootStr + "/");
-        this.connection = Objects.requireNonNull(connection, "connection");
+        this.connection = connection;
         this.tableName = tableName;
-        this.accessMode = Objects.requireNonNull(accessMode, "accessMode");
+        this.accessMode = accessMode;
 
         try {
             ensureTableExists();
@@ -189,7 +189,6 @@ public class DbObjectStore implements ObjectStore {
     }
 
     private static Connection obtainConnection(ConnectionSupplier supplier) throws IOException {
-        Objects.requireNonNull(supplier, "connectionSupplier");
         try {
             return Objects.requireNonNull(supplier.get(), "Connection supplier returned null");
         } catch (SQLException e) {

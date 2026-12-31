@@ -1,7 +1,6 @@
 package com.dua3.utility.concurrent;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -72,7 +71,6 @@ public final class BoundedVirtualExecutorService extends AbstractExecutorService
         if (maxConcurrentTasks <= 0) {
             throw new IllegalArgumentException("maxConcurrentTasks must be > 0");
         }
-        Objects.requireNonNull(threadNamePrefix, "threadNamePrefix must not be null");
 
         // Creates named virtual threads: e.g., "pdf-render-0", "pdf-render-1", ...
         ThreadFactory factory = Thread.ofVirtual()
@@ -111,7 +109,6 @@ public final class BoundedVirtualExecutorService extends AbstractExecutorService
     @Override
     @SuppressWarnings("java:S1181") // suppress, the throwable is rethrown
     public void execute(Runnable command) {
-        Objects.requireNonNull(command);
         if (shutdown) {
             throw new RejectedExecutionException("Executor has been shut down");
         }

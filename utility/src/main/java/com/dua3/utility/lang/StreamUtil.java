@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -158,7 +157,6 @@ public final class StreamUtil {
 
         @Override
         public boolean tryAdvance(Consumer<? super T> action) {
-            Objects.requireNonNull(action);
             while (true) {
                 if (current != null && current.tryAdvance(action)) {
                     return true;
@@ -173,7 +171,6 @@ public final class StreamUtil {
 
         @Override
         public void forEachRemaining(Consumer<? super T> action) {
-            Objects.requireNonNull(action);
             while (current != null || nextStream < end) {
                 if (current == null) {
                     current = streams[nextStream++].sequential().spliterator();

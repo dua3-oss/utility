@@ -30,9 +30,9 @@ public final class RestApi implements AutoCloseable {
     RestApi(URI baseUri, HttpClient httpClient, boolean ownsHttpClient, Duration requestTimeout,
             Map<String, List<String>> defaultHeaders, Map<String, RestEndpoint> endpoints) {
         this.baseUri = normalizeBaseUri(baseUri);
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
+        this.httpClient = httpClient;
         this.ownsHttpClient = ownsHttpClient;
-        this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
+        this.requestTimeout = requestTimeout;
         this.defaultHeaders = immutableHeaders(defaultHeaders);
         this.endpoints = Map.copyOf(endpoints);
     }

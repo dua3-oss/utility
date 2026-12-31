@@ -38,7 +38,7 @@ final class LoopbackRestServer implements AutoCloseable {
     private final URI baseUri;
 
     LoopbackRestServer(Function<ReceivedRequest, Response> responder) throws IOException {
-        this.responder = Objects.requireNonNull(responder, "responder");
+        this.responder = responder;
         serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
         String host = serverSocket.getInetAddress().getHostAddress();
         if (host.contains(":")) {

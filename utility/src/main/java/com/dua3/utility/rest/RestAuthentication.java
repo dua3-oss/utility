@@ -2,7 +2,6 @@ package com.dua3.utility.rest;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -57,7 +56,7 @@ public interface RestAuthentication {
      * @return bearer authentication
      */
     static RestAuthentication bearer(String token) {
-        return fixed(RestCredentials.header("Authorization", "Bearer " + Objects.requireNonNull(token, "token")));
+        return fixed(RestCredentials.header("Authorization", "Bearer " + token));
     }
 
     /**

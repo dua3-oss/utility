@@ -3225,7 +3225,7 @@ public class TextPane extends Control implements RichTextPane {
             if (dirty) {
                 refreshIfNeeded();
             }
-            var layout = Objects.requireNonNull(renderedLayout);
+            var layout = Objects.requireNonNull(renderedLayout, "internal error, renderLayout is null");
             int imagePosition = -1;
             for (InlineControlPlacement placement : layout.placements()) {
                 if (placement.node() instanceof TableNode tableNode) {

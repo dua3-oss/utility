@@ -11,7 +11,6 @@ import java.lang.reflect.Method;
 import java.net.http.HttpResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 
 /** Reflection-based Jackson 3 adapter, keeping Jackson out of this module's public API. */
 final class JacksonRestCodec implements RestCodec {
@@ -77,7 +76,6 @@ final class JacksonRestCodec implements RestCodec {
 
     @Override
     public <T> HttpResponse.BodyHandler<T> bodyHandler(Class<T> type) {
-        Objects.requireNonNull(type, "type");
         return responseInfo -> HttpResponse.BodySubscribers.mapping(
                 HttpResponse.BodySubscribers.ofByteArray(), bytes -> read(bytes, type));
     }

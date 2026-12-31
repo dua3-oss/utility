@@ -750,7 +750,6 @@ public final class IoUtil {
      * @return an {@link OutputStream} that encodes written data into Base64
      */
     public static OutputStream base64Encode(OutputStream out) {
-        Objects.requireNonNull(out, "out must not be null");
         return new Base64EncodingOutputStream(out);
     }
 
@@ -761,7 +760,6 @@ public final class IoUtil {
      * @return an {@link InputStream} that decodes Base64 data from the underlying stream
      */
     public static InputStream base64Decode(InputStream in) {
-        Objects.requireNonNull(in, "in must not be null");
         return Base64.getDecoder().wrap(in);
     }
 
@@ -772,7 +770,6 @@ public final class IoUtil {
      * @return an {@link OutputStream} that compresses written data using Deflate
      */
     public static OutputStream compress(OutputStream out) {
-        Objects.requireNonNull(out, "out must not be null");
         return new DeflaterOutputStream(out);
     }
 
@@ -783,7 +780,6 @@ public final class IoUtil {
      * @return an {@link InputStream} that decompresses data from the underlying stream
      */
     public static InputStream uncompress(InputStream in) {
-        Objects.requireNonNull(in, "in must not be null");
         return new InflaterInputStream(in);
     }
 
