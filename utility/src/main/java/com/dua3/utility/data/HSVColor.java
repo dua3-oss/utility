@@ -106,6 +106,25 @@ public record HSVColor(float h, float s, float v, float alpha) implements Color 
         return new HSVColor(h, s, v, (float) a);
     }
 
+
+    /**
+     * Get a new color with the given hue.
+     * @param h the hue
+     * @return the new color
+     */
+    public HSVColor withHue(float h) {
+        return new HSVColor(h, s, v, alpha);
+    }
+
+    /**
+     * Get a new color with the given saturation.
+     * @param s the saturation
+     * @return the new color
+     */
+    public HSLColor withSaturation(float s) {
+        return new HSLColor(h, s, v, alpha);
+    }
+
     @Override
     public HSVColor multiplyAlpha(double f) {
         return withAlpha(alpha() * f);

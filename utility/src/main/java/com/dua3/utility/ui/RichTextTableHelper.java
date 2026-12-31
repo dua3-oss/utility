@@ -849,12 +849,20 @@ public final class RichTextTableHelper {
             this(border, border, border, border, border);
         }
 
-        /** @return the outer border color */
+        /**
+         * Get border color.
+         *
+         * @return the outer border color
+         */
         public Color borderColor() {
             return outerBorder.color();
         }
 
-        /** @return the outer border width in pixels */
+        /**
+         * Get border width.
+         *
+         * @return the outer border width in pixels
+         */
         public float borderWidth() {
             return outerBorder.width();
         }
