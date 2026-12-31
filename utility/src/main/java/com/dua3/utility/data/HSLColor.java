@@ -10,6 +10,14 @@ package com.dua3.utility.data;
  */
 public record HSLColor(float h, float s, float l, float alpha) implements Color {
 
+    @SuppressWarnings("MissingJavadoc")
+    public HSLColor {
+        h = Color.normalizeHue(h);
+        s = Math.clamp(s, 0.0f, 1.0f);
+        l = Math.clamp(l, 0.0f, 1.0f);
+        alpha = Math.clamp(alpha, 0.0f, 1.0f);
+    }
+
     /**
      * Converts an ARGB color value to its corresponding HSLColor representation.
      *
@@ -178,6 +186,16 @@ public record HSLColor(float h, float s, float l, float alpha) implements Color 
      */
     public HSLColor withLightness(float l) {
         return new HSLColor(h, s, l, alpha);
+    }
+
+    /**
+     * Rotate the hue by the given angle.
+     *
+     * @param angle the angle to rotate by
+     * @return the new color
+     */
+    public HSLColor rotateHue(float angle) {
+        return withHue(h + angle);
     }
 
     @Override

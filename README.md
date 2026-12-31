@@ -243,12 +243,13 @@ could not be loaded.
 
 ## 27.0.0 (in development)
 
-- added Color.hsl()
-- added with...() methods to `HSLColor` and `HSVColor`
+- added `Color.hsl()`
+- added `with...()` and `rotateHue()` methods to `HSLColor` and `HSVColor`
+- `HSVColor` and `HSLColor` clamp arguments to allowed range
 - added `FloatUnaryOperator`, `FloatBinaryOperator`, `FloatFunction` and `ToFloatFunction` interfaces
-- FontDef.set...() returns `this` for method chaining
+- `FontDef.set...()` returns `this` for method chaining
 - fix links not working inside markdown tables
-- add rich-text border and table grid styling to RichTextTableRenderer
+- add rich-text border and table grid styling to `RichTextTableRenderer`
 
 ## 26.2.2
 

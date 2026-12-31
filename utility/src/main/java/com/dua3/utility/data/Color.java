@@ -811,6 +811,18 @@ public sealed interface Color extends ColorDefaults permits HSLColor, HSVColor, 
         return Colors.COLORS.values();
     }
 
+    /**
+     * Normalize hue value to lie within the range [0.0, 360.0f).
+     *
+     * @param hue hue value
+     * @return normalized hue value
+     */
+    static float normalizeHue(float hue) {
+        float result = ((hue % 360.0f) + 360.0f) % 360.0f;
+        // Handles -0.0f edge case
+        return result == 0.0f ? 0.0f : result;
+    }
+
     private static RGBColor register(String name, int code) {
         RGBColor c = new RGBColor(code);
         Colors.COLORS.put(name, c);

@@ -10,6 +10,14 @@ package com.dua3.utility.data;
  */
 public record HSVColor(float h, float s, float v, float alpha) implements Color {
 
+    @SuppressWarnings("MissingJavadoc")
+    public HSVColor {
+        h = Color.normalizeHue(h);
+        s = Math.clamp(s, 0.0f, 1.0f);
+        v = Math.clamp(v, 0.0f, 1.0f);
+        alpha = Math.clamp(alpha, 0.0f, 1.0f);
+    }
+
     /**
      * Create HSVColor from packed ARGB integer value.
      *
@@ -123,6 +131,16 @@ public record HSVColor(float h, float s, float v, float alpha) implements Color 
      */
     public HSLColor withSaturation(float s) {
         return new HSLColor(h, s, v, alpha);
+    }
+
+    /**
+     * Rotate the hue by the given angle.
+     *
+     * @param angle the angle to rotate by
+     * @return the new color
+     */
+    public HSVColor rotateHue(float angle) {
+        return withHue(h + angle);
     }
 
     @Override
